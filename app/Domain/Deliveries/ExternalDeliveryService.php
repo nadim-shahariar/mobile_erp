@@ -38,7 +38,7 @@ final class ExternalDeliveryService
             'unit_id' => ['required', 'integer', Rule::in($actor->accessibleUnitIds())], 'imei' => ['required', 'string'],
             'recipient_type' => ['required', 'in:PERSON,SHOP'], 'name' => ['required', 'string', 'max:180'], 'phone' => ['nullable', 'string', 'max:32'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
-            'deposit' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:price'], 'method' => ['required', 'in:CASH,BANK_TRANSFER'],
+            'deposit' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'lte:price'], 'method' => ['required', 'in:CASH,BANK_TRANSFER,BKASH'],
             'notes' => ['nullable', 'string', 'max:1000'], 'key' => ['required', 'uuid'],
         ])->validate();
 
@@ -108,7 +108,7 @@ final class ExternalDeliveryService
     public function receiveReturn(int $id, string $refundMethod, User $actor): ExternalDelivery
     {
         Gate::forUser($actor)->authorize('stock.transfer.create');
-        Validator::make(['method' => $refundMethod], ['method' => ['required', 'in:CASH,BANK_TRANSFER']])->validate();
+        Validator::make(['method' => $refundMethod], ['method' => ['required', 'in:CASH,BANK_TRANSFER,BKASH']])->validate();
 
         return DB::transaction(function () use ($id, $refundMethod, $actor) {
             $delivery = ExternalDelivery::findOrFail($id);
@@ -148,7 +148,7 @@ final class ExternalDeliveryService
         $data = Validator::make(compact('price', 'paidNow', 'method', 'dueDate'), [
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
             'paidNow' => ['required', 'numeric', 'decimal:0,2', 'min:0'],
-            'method' => ['required', 'in:CASH,BANK_TRANSFER'],
+            'method' => ['required', 'in:CASH,BANK_TRANSFER,BKASH'],
             'dueDate' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.BusinessClock::today()->toDateString()],
         ])->validate();
 

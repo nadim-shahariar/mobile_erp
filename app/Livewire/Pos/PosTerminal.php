@@ -18,6 +18,7 @@ use App\Models\AccessoryStockBalance;
 use App\Models\Brand;
 use App\Models\BusinessUnit;
 use App\Models\Customer;
+use App\Models\ExternalDelivery;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Sale;
@@ -148,6 +149,13 @@ class PosTerminal extends Component
             return;
         }
         $this->dispatch('open-pos-phone-actions', phoneId: $phone->id);
+    }
+
+    public function openDeliveryPhone(int $id): void
+    {
+        $delivery = ExternalDelivery::where('business_unit_id', $this->unitId)->findOrFail($id);
+        $this->selectScannedPhone($delivery->serialized_unit_id);
+        $this->openScannedPhoneActions();
     }
 
     public bool $labelsOpen = false;
@@ -1043,7 +1051,21 @@ class PosTerminal extends Component
             $searchIdentity = null;
         }
 
+        $deliveryResults = collect();
+        if ($unit && trim($this->phoneSearch) !== '') {
+            $term = '%'.trim($this->phoneSearch).'%';
+            $deliveryResults = ExternalDelivery::with(['customer', 'phone.variant.product.brand', 'sale'])
+                ->where('business_unit_id', $unit->id)
+                ->where(fn ($q) => $q->where('status', 'OUT')->orWhere(fn ($q) => $q->where('status', 'SOLD')->whereHas('sale', fn ($q) => $q->where('due_total', '>', 0))))
+                ->where(fn ($q) => $q->whereHas('customer', fn ($q) => $q->where('name', 'like', $term)->orWhere('phone', 'like', $term))
+                    ->orWhereHas('phone', fn ($q) => $q->where('primary_imei', 'like', $term)->orWhere('secondary_imei', 'like', $term)
+                        ->orWhereHas('variant.product', fn ($q) => $q->where('name', 'like', $term)->orWhere('model', 'like', $term))))
+                ->latest('id')->limit(12)->get()
+                ->filter(fn ($delivery) => $delivery->phone && $user->can('view', $delivery->phone));
+        }
+
         return view('livewire.pos.terminal', [
+            'deliveryResults' => $deliveryResults,
             'labelProducts' => $this->labelProducts(),
             'actionPhone' => $this->actionPhone(),
             'searchIdentity' => $searchIdentity,

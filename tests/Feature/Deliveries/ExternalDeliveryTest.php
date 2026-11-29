@@ -6,6 +6,7 @@ namespace Tests\Feature\Deliveries;
 
 use App\Domain\Deliveries\ExternalDeliveryService;
 use App\Enums\Custody;
+use App\Livewire\Pos\PosTerminal;
 use App\Livewire\Pos\StockHandoff;
 use App\Models\Account;
 use App\Models\ExternalDelivery;
@@ -101,6 +102,65 @@ class ExternalDeliveryTest extends TestCase
         $this->assertSame('', $component->get('imei'));
         $this->assertNotSame($key, $component->get('requestKey'));
         $this->assertSame(Custody::AtExternalParty, $phone->refresh()->current_custody);
+    }
+
+    public function test_pos_search_finds_outgoing_and_sold_due_phones_by_model_and_recipient(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(710));
+        $delivery = $this->send($owner, $phone);
+        $phone->variant->product->update(['model' => 'MODEL-LOOKUP-710']);
+        foreach (['Neighbour Shop', 'MODEL-LOOKUP-710', $phone->primary_imei] as $term) {
+            Livewire::actingAs($owner)->test(PosTerminal::class)
+                ->set('unitId', (string) $this->unitOne->id)->set('phoneSearch', $term)
+                ->assertSee('With shop / person · return or mark sold')
+                ->call('openDeliveryPhone', $delivery->id)->assertHasNoErrors()
+                ->assertSet('focusedPhoneId', $phone->id)
+                ->assertDispatched('open-pos-phone-actions', phoneId: $phone->id);
+        }
+        $sale = app(ExternalDeliveryService::class)->confirmSale($delivery->id, '10000', '0', 'BKASH', BusinessClock::today()->addDays(7)->toDateString(), $owner);
+        $this->assertSame('8000.00', $sale->due_total);
+        Livewire::actingAs($owner)->test(PosTerminal::class)
+            ->set('unitId', (string) $this->unitOne->id)->set('phoneSearch', 'Neighbour Shop')
+            ->assertSee('Sold · collect remaining due');
+        Livewire::actingAs($owner)->test(PosTerminal::class)
+            ->set('unitId', (string) $this->unitTwo->id)->set('phoneSearch', 'Neighbour Shop')
+            ->assertDontSee('Sold · collect remaining due');
+    }
+
+    public function test_configured_shop_credit_limit_still_applies_to_a_delivery_sale(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(713));
+        $delivery = $this->send($owner, $phone);
+        $delivery->customer->update(['credit_limit' => '1000.00']);
+        Livewire::actingAs($owner)->test(StockHandoff::class, ['unitId' => (string) $this->unitOne->id])
+            ->call('openPhoneActions', $phone->id)->set('salePayment', 'DUE')
+            ->call('sellPhone', $delivery->id)->assertHasErrors('delivery');
+        $this->assertSame('OUT', $delivery->refresh()->status);
+        $this->assertSame(Custody::AtExternalParty, $phone->refresh()->current_custody);
+        $this->assertSame(0, Sale::count());
+    }
+
+    public function test_full_payment_deducts_deposit_and_partial_due_can_be_collected_with_bkash(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(711));
+        $delivery = $this->send($owner, $phone);
+        Livewire::actingAs($owner)->test(StockHandoff::class, ['unitId' => (string) $this->unitOne->id, 'embedded' => true])
+            ->call('openPhoneActions', $phone->id)->set('salePayment', 'FULL')->assertSet('paidNow', '8000.00')
+            ->set('price', '11000')->set('method', 'BKASH')->call('sellPhone', $delivery->id)->assertHasNoErrors();
+        $sale = $delivery->refresh()->sale;
+        $this->assertSame('0.00', $sale->due_total);
+        $this->assertSame('9000.00', $sale->payments->sole()->amount);
+
+        $phoneTwo = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(712));
+        $second = $this->send($owner, $phoneTwo);
+        Livewire::actingAs($owner)->test(StockHandoff::class, ['unitId' => (string) $this->unitOne->id])
+            ->call('openPhoneActions', $phoneTwo->id)->set('salePayment', 'PARTIAL')->set('paidNow', '3000')
+            ->call('sellPhone', $second->id)->assertHasNoErrors()
+            ->assertSet('collectAmount', '5000.00')->set('method', 'BKASH')->set('collectAmount', '5000')->call('collect')->assertHasNoErrors();
+        $this->assertSame('0.00', $second->refresh()->sale->due_total);
     }
 
     public function test_confirm_sale_applies_deposit_and_scan_imei_collects_only_that_invoice_due(): void

@@ -80,11 +80,17 @@
             </div>
         @endif
         <section class="rounded-xl border bg-white p-3 shadow-sm">
-            <form wire:submit="scanProduct"><label for="pos-product-search" class="text-sm font-semibold">Scan / search products</label><div class="mt-2 flex gap-2"><input id="pos-product-search" type="search" wire:model.live.debounce.250ms="phoneSearch" placeholder="IMEI, serial, SKU, model or accessory…" class="min-w-0 flex-1 rounded-lg border-slate-300"><button class="rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">Find</button></div></form>
+            <form wire:submit="scanProduct"><label for="pos-product-search" class="text-sm font-semibold">Scan / search products</label><div class="mt-2 flex gap-2"><input id="pos-product-search" type="search" wire:model.live.debounce.250ms="phoneSearch" placeholder="IMEI, model, SKU, shop / person name or phone…" class="min-w-0 flex-1 rounded-lg border-slate-300"><button class="rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">Find</button></div></form>
             @error('phoneSearch')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
             @error('accessorySearch')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
             <div class="max-h-72 overflow-y-auto divide-y">
             @if($searchIdentity && !$phoneResults->contains('id',$searchIdentity->id))<button type="button" wire:click="selectScannedPhone({{ $searchIdentity->id }})" class="w-full p-3 text-left text-sm hover:bg-indigo-50">{{ $searchIdentity->displayName() }} · {{ $searchIdentity->primaryIdentifier() }}<span class="block text-xs text-amber-700">{{ $searchIdentity->current_custody->label() }} · Select to view actions</span></button>@endif
+            @foreach($deliveryResults as $out)
+                <button type="button" wire:click="openDeliveryPhone({{ $out->id }})" class="block w-full rounded-lg bg-amber-50 p-3 text-left text-sm hover:bg-amber-100">
+                    <span class="font-semibold">{{ $out->phone->displayName() }} · {{ $out->phone->primaryIdentifier() }}</span>
+                    <span class="block text-xs text-amber-900">{{ $out->customer->name }} · {{ $out->customer->phone }} · {{ $out->status === 'OUT' ? 'With shop / person · return or mark sold' : 'Sold · collect remaining due' }} · {{ $currency }}{{ $out->status === 'OUT' ? $out->agreed_price : $out->sale?->due_total }}</span>
+                </button>
+            @endforeach
             @foreach($phoneResults as $result)<button type="button" wire:click="selectScannedPhone({{ $result->id }})" class="block w-full p-3 text-left text-sm hover:bg-indigo-50">{{ $result->displayName() }}<span class="block text-xs text-slate-500">{{ $result->primaryIdentifier() }} · Add to sale / select for transfer or repair</span></button>@endforeach
             @foreach($accessoryResults as $balance)<button type="button" wire:click="addAccessory({{ $balance->product_variant_id }})" class="block w-full p-3 text-left text-sm hover:bg-indigo-50">{{ $balance->variant?->displayName() }}<span class="block text-xs text-slate-500">Accessory · {{ $balance->qty_on_hand - $balance->qty_reserved }} available</span></button>@endforeach
             </div>
@@ -265,7 +271,7 @@
             @else
                 <div class="grid grid-cols-2 gap-2">@can('stock.transfer.create')@can('stock.transfer.approve')<button wire:click="transferCurrentPhone" @disabled(!$actionPhone && !$selectedPhoneIds) class="rounded-lg border border-indigo-300 px-3 py-3 text-sm font-semibold text-indigo-700 disabled:opacity-40">Unit transfer{{ count($selectedPhoneIds) ? ' ('.count($selectedPhoneIds).')' : '' }}</button>@endcan @endcan
                 @can('repair.create')<button wire:click="repairCurrentPhone" @disabled(!$actionPhone || !$actionPhone->isSellable()) class="rounded-lg border border-amber-300 px-3 py-3 text-sm font-semibold text-amber-800 disabled:opacity-40">In repair</button>@endcan</div>
-                @if($actionPhone)@can('invoice.view')<button wire:click="openScannedPhoneActions" class="w-full rounded-lg border px-3 py-2 text-sm text-slate-700">Shop / person delivery · return · collect due</button>@endcan @endif
+                @if($actionPhone)@canany(['stock.transfer.create', 'pos.sell', 'payment.collect'])<button wire:click="openScannedPhoneActions" class="w-full rounded-lg border px-3 py-2 text-sm text-slate-700">{{ $actionPhone->current_custody === \App\Enums\Custody::AtExternalParty ? 'Return / mark sold · shop or person' : 'Send to shop / person · collect due' }}</button>@endcanany @endif
             @endif
             </div>
         </div>

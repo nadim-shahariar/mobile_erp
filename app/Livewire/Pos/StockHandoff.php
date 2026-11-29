@@ -16,6 +16,7 @@ use App\Models\ExternalDelivery;
 use App\Models\Sale;
 use App\Models\SerializedUnit;
 use App\Support\BusinessClock;
+use App\Support\Money;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -49,6 +50,8 @@ class StockHandoff extends Component
     public string $deposit = '0';
 
     public string $paidNow = '0';
+
+    public string $salePayment = 'PARTIAL';
 
     public string $method = 'CASH';
 
@@ -85,6 +88,7 @@ class StockHandoff extends Component
         $phone = SerializedUnit::findOrFail($phoneId);
         $this->authorize('view', $phone);
         $this->imei = $phone->primaryIdentifier() ?? '';
+        $this->destination = 'SHOP';
         $this->lookup();
         $this->open = true;
     }
@@ -110,6 +114,7 @@ class StockHandoff extends Component
         $delivery = ExternalDelivery::where('business_unit_id', $this->unitId)->where('serialized_unit_id', $phone->id)->where('status', 'OUT')->first();
         $this->price = $delivery?->agreed_price ?? $phone->expected_selling_price ?? $phone->variant->default_selling_price ?? '0';
         $this->paidNow = '0';
+        $this->salePayment = 'PARTIAL';
         $due = Sale::where('business_unit_id', $this->unitId)->where('due_total', '>', 0)->whereHas('items', fn ($q) => $q->where('serialized_unit_id', $phone->id))->oldest('id')->first();
         $this->collectInvoiceId = (string) ($due?->id ?? '');
         $this->collectAmount = $due?->due_total ?? '';
@@ -142,6 +147,7 @@ class StockHandoff extends Component
             } else {
                 $delivery = $external->send(['unit_id' => $this->unitId, 'imei' => $this->imei, 'recipient_type' => $this->destination, 'name' => $this->name, 'phone' => $this->phone, 'price' => $this->price, 'deposit' => $this->deposit, 'method' => $this->method, 'notes' => $this->notes, 'key' => $this->requestKey], auth()->user());
                 session()->flash('handoffSuccess', $delivery->reference_no.' sent out temporarily. Scan the IMEI to return it or confirm its sale.');
+                $this->dispatch('unit-phone-moved', phoneId: $delivery->serialized_unit_id);
                 $this->resetAfterMovement();
             }
         } catch (ErpException $e) {
@@ -177,7 +183,8 @@ class StockHandoff extends Component
     public function returnPhone(int $id, ExternalDeliveryService $service): void
     {
         try {
-            $service->receiveReturn($id, $this->method, auth()->user());
+            $delivery = $service->receiveReturn($id, $this->method, auth()->user());
+            $this->dispatch('unit-phone-moved', phoneId: $delivery->serialized_unit_id);
         } catch (ErpException $e) {
             $this->addError('delivery', $e->getMessage());
 
@@ -190,9 +197,16 @@ class StockHandoff extends Component
 
     public function sellPhone(int $id, ExternalDeliveryService $service): void
     {
+        $this->validate(['salePayment' => ['required', 'in:FULL,PARTIAL,DUE']]);
         try {
+            if ($this->salePayment === 'FULL') {
+                $this->fillSalePayment();
+            } elseif ($this->salePayment === 'DUE') {
+                $this->paidNow = '0';
+            }
             $sale = $service->confirmSale($id, $this->price, $this->paidNow, $this->method, $this->dueDate, auth()->user());
             session()->flash('handoffSuccess', $sale->invoice_no.' posted · due '.config('erp.currency.symbol').$sale->due_total.'. Scan the IMEI to collect the remaining due.');
+            $this->dispatch('unit-phone-moved', phoneId: $sale->items()->where('line_type', 'PHONE')->value('serialized_unit_id'));
             $this->collectInvoiceId = (string) $sale->id;
             $this->collectAmount = $sale->due_total;
             $this->requestKey = (string) Str::uuid();
@@ -203,13 +217,40 @@ class StockHandoff extends Component
         }
     }
 
+    public function updatedSalePayment(): void
+    {
+        $this->validateOnly('salePayment', ['salePayment' => ['in:FULL,PARTIAL,DUE']]);
+        if ($this->salePayment === 'FULL') {
+            $this->fillSalePayment();
+        } else {
+            $this->paidNow = '0';
+        }
+    }
+
+    public function updatedPrice(): void
+    {
+        if ($this->salePayment === 'FULL') {
+            $this->fillSalePayment();
+        }
+    }
+
+    private function fillSalePayment(): void
+    {
+        $phone = app(SerialIdentityService::class)->findByImei($this->imei);
+        $delivery = ExternalDelivery::where('business_unit_id', $this->unitId)->where('serialized_unit_id', $phone?->id)->where('status', 'OUT')->first();
+        if ($delivery && preg_match('/^\d{1,9}(\.\d{1,2})?$/', $this->price)) {
+            $remaining = Money::of($this->price)->sub($delivery->deposit_amount);
+            $this->paidNow = $remaining->isNegative() ? '0' : $remaining->amount;
+        }
+    }
+
     public function collect(CustomerPaymentService $service): void
     {
         $this->authorize('payment.collect');
         $this->validate([
             'collectInvoiceId' => ['required', 'integer'],
             'collectAmount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],
-            'method' => ['required', 'in:CASH,BANK_TRANSFER'],
+            'method' => ['required', 'in:CASH,BANK_TRANSFER,BKASH'],
         ]);
 
         $phone = app(SerialIdentityService::class)->findByImei($this->imei);

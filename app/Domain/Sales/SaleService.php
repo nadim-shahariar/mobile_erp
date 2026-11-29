@@ -309,7 +309,7 @@ final class SaleService
             }
 
             if ($dueTotal->isPositive() && $customer !== null) {
-                $this->assertCreditAllowed($customer, $dueTotal);
+                $this->assertCreditAllowed($customer, $dueTotal, $delivery !== null);
             }
 
             $sale = Sale::create([
@@ -632,11 +632,16 @@ final class SaleService
         return [$prepared, $paid];
     }
 
-    private function assertCreditAllowed(Customer $customer, Money $newDue): void
+    private function assertCreditAllowed(Customer $customer, Money $newDue, bool $temporaryDelivery = false): void
     {
         $outstanding = $customer->outstandingBalance();
 
         if ($customer->type === CustomerType::Shop) {
+            // Confirming a temporary delivery explicitly records the recipient's due.
+            // Configured positive limits still apply; ordinary shop sales remain unchanged.
+            if ($temporaryDelivery && Money::of((string) $customer->credit_limit)->isZero()) {
+                return;
+            }
             if (Money::of((string) $customer->credit_limit)->isZero()) {
                 throw DomainRuleViolationException::message(
                     'This shop has no credit limit configured. Collect the full amount or set a credit limit.',
