@@ -1,4 +1,8 @@
-# gi_gadget
+# Mobile Shop ERP
+
+A git_gadget software project by [K. M. Nadim Shahariar](https://github.com/nadim-shahariar), Founder of git_gadget and Co-Founder of Widget Innovation.
+
+[Engineering case study](https://github.com/nadim-shahariar/nadim-shahariar/blob/main/case-studies/mobile-retail-erp.md) · [LinkedIn](https://www.linkedin.com/in/k-m-nadim-shahariar-37b21a190/) · [Portfolio](https://kmnadimshahariar.widgetinnovation.com/)
 
 A production-oriented Laravel application for a single or multi-branch mobile handset shop, built against `MASTER_PROJECT_SPECIFICATION.md`.
 
@@ -152,4 +156,3 @@ Coverage includes money arithmetic, IMEI rules, atomic purchase receipt and roll
 ## License
 
 Proprietary — the shop owner's project. No open-source license granted.
-# mobile_erp
