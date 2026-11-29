@@ -12,9 +12,9 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="h-full font-sans antialiased">
+<body class="pos-shell h-full font-sans antialiased">
 <div class="min-h-full">
-    <header class="bg-slate-900 text-white">
+    <header class="pos-topbar bg-slate-900 text-white">
         <div class="mx-auto flex min-h-16 max-w-[1700px] flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
             <a href="{{ route('pos.index') }}" class="flex items-center gap-2">
                 <x-erp.shop-mark />
@@ -44,7 +44,7 @@
         </div>
     </header>
 
-    <main class="mx-auto max-w-[1700px] px-4 py-4">
+    <main class="pos-main mx-auto max-w-[1700px] px-4 py-4">
         @if (session('success'))
             <div class="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{{ session('success') }}</div>
         @endif

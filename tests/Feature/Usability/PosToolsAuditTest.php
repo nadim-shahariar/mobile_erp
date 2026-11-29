@@ -44,6 +44,18 @@ class PosToolsAuditTest extends TestCase
         }
     }
 
+    public function test_handoff_button_is_visible_before_scanning_and_works_for_a_phone_added_to_the_cart(): void
+    {
+        $owner = $this->staff('owner', [$this->unitTwo->id]);
+        $this->actingAs($owner);
+        app(UnitContext::class)->set($owner, $this->unitTwo);
+        $phone = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1996));
+        Livewire::test(PosTerminal::class)->assertSee('Send to shop / person · collect due')
+            ->assertSee('Scan or select a phone to enable these actions.')
+            ->call('addPhone', $phone->id)->call('openScannedPhoneActions')
+            ->assertHasNoErrors()->assertDispatched('open-pos-phone-actions', phoneId: $phone->id);
+    }
+
     public function test_stock_changes_in_tools_refresh_accessory_cart_without_losing_payment_or_notes(): void
     {
         $owner = $this->staff('owner', [$this->unitTwo->id]);

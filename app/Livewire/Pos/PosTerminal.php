@@ -95,7 +95,8 @@ class PosTerminal extends Component
 
     private function actionPhone(): ?SerializedUnit
     {
-        $phone = $this->focusedPhoneId ? SerializedUnit::with('variant.product.brand', 'currentUnit')->find($this->focusedPhoneId) : null;
+        $id = $this->focusedPhoneId ?? collect($this->lines)->last(fn ($line) => $line['line_type'] === 'PHONE')['reference_id'] ?? null;
+        $phone = $id ? SerializedUnit::with('variant.product.brand', 'currentUnit')->find($id) : null;
 
         return $phone && auth()->user()->can('view', $phone) ? $phone : null;
     }

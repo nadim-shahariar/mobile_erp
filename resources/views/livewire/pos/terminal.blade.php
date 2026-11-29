@@ -1,4 +1,5 @@
-<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+<div class="pos-workspace grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
+    <div class="pos-heading xl:col-span-2"><div><p class="pos-eyebrow">SALES WORKSPACE</p><h1>Point of sale</h1><p>Scan a product. Sell, send, repair or receive it here.</p></div><span class="pos-unit-badge"><span aria-hidden="true"></span>{{ $unit?->name ?? 'Select unit' }} · Counter open</span></div>
     @include('livewire.pos.sticker-dialog')
     @if($quickToolInfo)
     <div class="fixed inset-0 z-50 flex flex-col bg-slate-900/60 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="{{ $quickToolInfo[0] }}" x-data @keydown.escape.window="$wire.closeQuickTool()" @message.window="if($event.origin===window.location.origin && $event.source===$refs.quickFrame.contentWindow && $event.data?.type==='gi-close-quick') $wire.closeQuickTool()">
@@ -15,7 +16,7 @@
 
     <div class="min-w-0 space-y-3">
         @if(session('stockRefresh'))<p role="status" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ session('stockRefresh') }}</p>@endif
-        <section class="rounded-xl border bg-white p-3 shadow-sm" aria-label="POS quick tools"><div class="flex flex-wrap gap-2">
+        <section class="pos-toolbar rounded-xl border bg-white p-3 shadow-sm" aria-label="POS quick tools"><div class="flex flex-wrap gap-2">
         @can('expense.create')<button wire:click="$dispatch('open-pos-expense')" class="rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">+ Expense / salary</button>@endcan
         <details class="min-w-0 flex-1"><summary class="cursor-pointer rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold">Counter tools · stock, receive & payments</summary><p class="mt-2 text-xs text-slate-500">Reports, catalog and shop settings are in Home’s sidebar.</p><div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">@foreach($quickTools as $toolKey=>$toolInfo)<button type="button" wire:click="openQuickTool('{{ $toolKey }}')" class="rounded-lg border px-3 py-2 text-left text-xs font-semibold text-slate-700">{{ $toolInfo[0] }}</button>@endforeach</div></details>
         </div></section>
@@ -27,11 +28,11 @@
         @can('invoice.view')
             <details class="rounded-lg border bg-white p-3"><summary class="cursor-pointer text-sm font-semibold">Payment reminders</summary><livewire:payment-reminders :unit-id="$unitId" :key="'pos-reminders-'.$unitId" /></details>
         @endcan
-        @can('invoice.view')<livewire:pos.stock-handoff :embedded="true" :unit-id="$unitId" :key="'stock-handoff-'.$unitId" />@endcan
+        @canany(['stock.transfer.create', 'pos.sell', 'payment.collect'])<livewire:pos.stock-handoff :embedded="true" :unit-id="$unitId" :key="'stock-handoff-'.$unitId" />@endcanany
         @can('expense.create')
             <livewire:pos.expense-entry :compact="true" :unit-id="$unitId" :key="'pos-expense-'.$unitId" />
         @endcan
-        <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div class="pos-customer-card rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex flex-wrap items-end gap-3">
                 <div class="min-w-[160px]">
                     <label for="pos-unit" class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Unit</label>
@@ -79,7 +80,8 @@
                 <div class="flex flex-wrap items-start justify-between gap-2"><div><p class="font-semibold text-indigo-900">Incoming exchange product</p><p>{{ $incoming['kind'] === 'PHONE' ? $incoming['brandName'].' '.$incoming['modelName'].' · '.$incoming['primaryImei'] : $incoming['productName'].' · '.$incoming['productSku'] }}</p><p>Buying value: {{ $currency }}{{ number_format((float) $incoming['buyingPrice'], 2) }} · will be in stock</p></div><div class="flex gap-2"><button type="button" wire:click="openExchange" class="font-semibold text-indigo-700 underline">Edit incoming product</button><button type="button" wire:click="removeExchange" class="font-semibold text-rose-700 underline">Remove exchange</button></div></div>
             </div>
         @endif
-        <section class="rounded-xl border bg-white p-3 shadow-sm">
+        <section class="pos-search-card rounded-xl border bg-white p-4 shadow-sm">
+            <div class="mb-3 flex items-center justify-between gap-3"><span class="pos-step">01 / SELECT PRODUCT</span><span class="text-xs text-slate-500">Scanner ready</span></div>
             <form wire:submit="scanProduct"><label for="pos-product-search" class="text-sm font-semibold">Scan / search products</label><div class="mt-2 flex gap-2"><input id="pos-product-search" type="search" wire:model.live.debounce.250ms="phoneSearch" placeholder="IMEI, model, SKU, shop / person name or phone…" class="min-w-0 flex-1 rounded-lg border-slate-300"><button class="rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">Find</button></div></form>
             @error('phoneSearch')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
             @error('accessorySearch')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
@@ -97,7 +99,7 @@
             @if($actionPhone)<div class="mt-2 rounded-lg bg-indigo-50 p-3 text-sm"><strong>{{ $actionPhone->displayName() }}</strong><p class="break-all text-xs">{{ $actionPhone->primaryIdentifier() }} · {{ $actionPhone->current_custody->label() }} · {{ $actionPhone->currentUnit?->name }}</p><p class="mt-1 text-xs text-indigo-700">Choose an action below Post sale.</p></div>@endif
         </section>
 
-        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div class="pos-cart overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
                 <h2 class="text-sm font-semibold text-slate-800">Sale items</h2>
                 <div class="flex flex-wrap items-center gap-2"><span class="text-xs text-slate-500">{{ count($lines) }} line(s)</span>
@@ -170,10 +172,10 @@
 
     </div>
 
-    <aside class="min-w-0 space-y-3">
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <aside class="pos-checkout min-w-0 space-y-3">
+        <div class="pos-payment-card rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex items-center justify-between">
-                <h2 class="text-sm font-semibold text-slate-800">Invoice summary</h2>
+                <h2 class="text-sm font-semibold text-slate-800"><span class="pos-step block mb-1">02 / CHECKOUT</span>Invoice summary</h2>
                 <span class="text-xs text-slate-500">{{ count($lines) }} items</span>
             </div>
 
@@ -265,13 +267,18 @@
                 <span wire:loading wire:target="complete">Posting…</span>
             </button>
             <div class="mt-3 space-y-2 border-t pt-3" aria-label="Scanned phone actions">
+            <p class="pos-step">OTHER PRODUCT ACTIONS</p>
+            @canany(['stock.transfer.create', 'pos.sell', 'payment.collect'])
+                <button type="button" wire:click="openScannedPhoneActions" @disabled(!$actionPhone) class="pos-handoff-button w-full rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50">{{ $actionPhone?->current_custody === \App\Enums\Custody::AtExternalParty ? 'Return / mark sold · shop or person' : 'Send to shop / person · collect due' }} <span aria-hidden="true">↗</span></button>
+                <p class="text-xs text-slate-500">{{ $actionPhone ? $actionPhone->displayName().' · '.$actionPhone->primaryIdentifier() : 'Scan or select a phone to enable these actions.' }}</p>
+            @endcanany
             @can('inventory.view')<button type="button" wire:click="openLabels" @disabled(!$labelProducts) class="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm font-semibold text-slate-800 disabled:opacity-40">Barcode / sticker labels ({{ count($labelProducts) }})</button>@endcan
             @if($actionPhone && $actionPhone->current_custody === \App\Enums\Custody::AtRepairVendor)
                 @can('repair.receive')<button wire:click="returnScannedRepair" class="w-full rounded-lg bg-green-700 px-3 py-3 font-semibold text-white">Return to unit</button>@endcan
             @else
                 <div class="grid grid-cols-2 gap-2">@can('stock.transfer.create')@can('stock.transfer.approve')<button wire:click="transferCurrentPhone" @disabled(!$actionPhone && !$selectedPhoneIds) class="rounded-lg border border-indigo-300 px-3 py-3 text-sm font-semibold text-indigo-700 disabled:opacity-40">Unit transfer{{ count($selectedPhoneIds) ? ' ('.count($selectedPhoneIds).')' : '' }}</button>@endcan @endcan
                 @can('repair.create')<button wire:click="repairCurrentPhone" @disabled(!$actionPhone || !$actionPhone->isSellable()) class="rounded-lg border border-amber-300 px-3 py-3 text-sm font-semibold text-amber-800 disabled:opacity-40">In repair</button>@endcan</div>
-                @if($actionPhone)@canany(['stock.transfer.create', 'pos.sell', 'payment.collect'])<button wire:click="openScannedPhoneActions" class="w-full rounded-lg border px-3 py-2 text-sm text-slate-700">{{ $actionPhone->current_custody === \App\Enums\Custody::AtExternalParty ? 'Return / mark sold · shop or person' : 'Send to shop / person · collect due' }}</button>@endcanany @endif
+
             @endif
             </div>
         </div>
