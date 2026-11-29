@@ -50,7 +50,7 @@ class PosExchangeTest extends TestCase
 
     private function saleData(User $owner, string $price = '50000'): array
     {
-        $outgoing = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(300));
+        $outgoing = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(300), '500');
         $customer = Customer::create(['name' => 'Exchange Customer', 'type' => 'PERSON', 'is_active' => true]);
 
         return ['business_unit_id' => $this->unitOne->id, 'customer_id' => $customer->id,

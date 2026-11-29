@@ -8,6 +8,7 @@ use App\Domain\Exchanges\ExchangeService;
 use App\Domain\Inventory\SerialIdentityService;
 use App\Domain\Sales\PaymentScheduleService;
 use App\Domain\Sales\SaleService;
+use App\Domain\Sales\SellingPriceGuard;
 use App\Domain\Transfers\PosUnitTransferService;
 use App\Enums\Custody;
 use App\Enums\PaymentMethod;
@@ -972,6 +973,24 @@ class PosTerminal extends Component
         ];
     }
 
+    private function sellingPriceWarnings(): array
+    {
+        $phones = SerializedUnit::with('activeCycle')->whereIn('id', collect($this->lines)->where('line_type', 'PHONE')->pluck('reference_id'))->get()->keyBy('id');
+        $balances = AccessoryStockBalance::where('business_unit_id', $this->unitId)->whereIn('product_variant_id', collect($this->lines)->where('line_type', 'ACCESSORY')->pluck('reference_id'))->get()->keyBy('product_variant_id');
+        $rows = [];
+        foreach (collect($this->lines)->sortBy(fn ($line) => $line['line_type'] === 'PHONE' ? 0 : 1) as $index => $line) {
+            $quantity = max(1, (int) $line['quantity']);
+            $price = Money::of(is_numeric($line['unit_price']) ? (string) $line['unit_price'] : '0');
+            $discount = Money::of(is_numeric($line['discount']) ? (string) $line['discount'] : '0');
+            $cost = $line['line_type'] === 'PHONE'
+                ? ($phones->get($line['reference_id'])?->activeCycle?->effective_cost_basis ?? '0')
+                : ($balances->get($line['reference_id'])?->average_cost ?? '0');
+            $rows[$index] = ['net' => $price->mul($quantity)->sub($discount), 'cost' => Money::of($cost)->mul($quantity)];
+        }
+
+        return app(SellingPriceGuard::class)->warnings($rows, Money::of(is_numeric($this->invoiceDiscount) ? $this->invoiceDiscount : '0'));
+    }
+
     public function render(): View
     {
         $user = auth()->user();
@@ -1067,6 +1086,7 @@ class PosTerminal extends Component
 
         return view('livewire.pos.terminal', [
             'deliveryResults' => $deliveryResults,
+            'sellingPriceWarnings' => $this->sellingPriceWarnings(),
             'labelProducts' => $this->labelProducts(),
             'actionPhone' => $this->actionPhone(),
             'searchIdentity' => $searchIdentity,

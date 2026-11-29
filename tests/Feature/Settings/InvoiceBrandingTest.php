@@ -77,7 +77,7 @@ class InvoiceBrandingTest extends TestCase
     public function test_cash_memo_preserves_sold_condition_after_handset_is_edited(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(6011));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(6011), '20000');
         $phone->update(['battery_health' => 92, 'box_kit' => 'Only set', 'inventory_category' => 'PRE_OWNED']);
         $customer = Customer::create(['name' => 'Invoice Customer', 'phone' => '01733334444', 'type' => 'PERSON', 'is_active' => true]);
         $sale = app(SaleService::class)->post(['business_unit_id' => $this->unitOne->id, 'customer_id' => $customer->id,

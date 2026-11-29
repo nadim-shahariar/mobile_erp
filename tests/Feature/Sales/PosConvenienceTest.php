@@ -29,7 +29,7 @@ class PosConvenienceTest extends TestCase
     public function test_emi_percentage_is_added_once_on_financed_balance_and_scheduled(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(8011));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(8011), '5000');
         $customer = Customer::create(['name' => 'EMI Buyer', 'phone' => '01700011111', 'type' => 'PERSON', 'is_active' => true]);
         Livewire::actingAs($owner)->test(PosTerminal::class)->call('addPhone', $phone->id)->set('lines.0.unit_price', '10000')->set('customerId', $customer->id)
             ->set('saleTerms', 'INSTALLMENT')->set('payments.0.amount', '2000')->set('emiRate', '10')->set('installmentMonths', '3')

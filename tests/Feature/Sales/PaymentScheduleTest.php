@@ -43,7 +43,7 @@ class PaymentScheduleTest extends TestCase
     {
         $branch ??= $this->unitOne;
         $customer ??= Customer::create(['name' => 'Credit Customer', 'phone' => '01712345678', 'type' => 'PERSON', 'is_active' => true]);
-        $phone = $this->addPhoneToStock($owner, $branch, $this->phoneVariant(), $this->validImei($this->imeiSeed++));
+        $phone = $this->addPhoneToStock($owner, $branch, $this->phoneVariant(), $this->validImei($this->imeiSeed++), '500');
 
         return app(SaleService::class)->post([
             'business_unit_id' => $branch->id, 'customer_id' => $customer->id,
@@ -184,7 +184,7 @@ class PaymentScheduleTest extends TestCase
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
         $customer = Customer::create(['name' => 'Monthly Customer', 'phone' => '01911112222', 'type' => 'PERSON', 'is_active' => true]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(520));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(520), '500');
         Livewire::actingAs($owner)->test(PosTerminal::class)->call('addPhone', $phone->id)
             ->set('lines.0.unit_price', '1000')->set('customerId', $customer->id)
             ->set('saleTerms', 'CREDIT')->assertSet('payments', [])

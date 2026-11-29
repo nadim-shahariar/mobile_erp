@@ -38,7 +38,7 @@ class PosRepairTest extends TestCase
         $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
         $this->actingAs($owner);
         app(UnitContext::class)->set($owner, $this->unitTwo);
-        $phone = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1301));
+        $phone = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1301), '25000');
         $cycle = $phone->activeCycle;
         $oldCost = $cycle->effective_cost_basis;
         $pos = Livewire::actingAs($owner)->test(PosTerminal::class)->call('addPhone', $phone->id)->assertSee('In repair');

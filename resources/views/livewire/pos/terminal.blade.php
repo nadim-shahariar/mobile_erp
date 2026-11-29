@@ -145,6 +145,7 @@
                                 </td>
                                 <td class="px-2 py-2 text-right">
                                     <input type="text" inputmode="decimal" wire:model.live="lines.{{ $index }}.unit_price" class="w-24 rounded border-slate-300 px-1 py-0.5 text-right text-xs tabular-nums" aria-label="Unit price">
+                                    @if(isset($sellingPriceWarnings[$index]))<p role="alert" class="mt-1 max-w-52 text-xs font-semibold text-rose-700">{{ $sellingPriceWarnings[$index] }}</p>@endif
                                     @error("lines.{$index}.unit_price") <p class="text-[10px] text-rose-600">{{ $message }}</p> @enderror
                                 </td>
                                 <td class="px-2 py-2 text-right">
@@ -262,7 +263,8 @@
                 <p class="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700">Payments exceed the total. Reduce a tender before posting.</p>
             @endif
 
-            <button type="button" wire:click="complete" wire:loading.attr="disabled" @disabled($lines === []) class="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+            @if($sellingPriceWarnings !== [])<p role="alert" class="mt-3 rounded-lg bg-rose-50 p-3 text-xs font-semibold text-rose-700">Selling price is below total cost for one or more products. Increase the price or reduce discounts before posting.</p>@endif
+            <button type="button" wire:click="complete" wire:loading.attr="disabled" @disabled($lines === [] || $sellingPriceWarnings !== []) class="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300">
                 <span wire:loading.remove wire:target="complete">{{ $exchangeEnabled ? 'Post exchange' : 'Post sale' }} · {{ $currency }}{{ number_format((float) $totals['total']->amount, 2) }}</span>
                 <span wire:loading wire:target="complete">Posting…</span>
             </button>

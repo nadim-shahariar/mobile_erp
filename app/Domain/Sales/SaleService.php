@@ -260,6 +260,11 @@ final class SaleService
                 );
             }
 
+            $priceWarnings = app(SellingPriceGuard::class)->warnings(array_map(fn ($line) => ['net' => $line['line_total'], 'cost' => $line['cost_total']], $saleLines), $invoiceDiscount);
+            if ($priceWarnings !== []) {
+                throw DomainRuleViolationException::message(reset($priceWarnings), ['sale' => reset($priceWarnings)]);
+            }
+
             $grandTotal = $subtotal->sub($invoiceDiscount);
             $emiRate = (string) ($data['emi_rate'] ?? '0');
             Validator::make(['emi_rate' => $emiRate], ['emi_rate' => ['numeric', 'decimal:0,2', 'between:0,100']])->validate();

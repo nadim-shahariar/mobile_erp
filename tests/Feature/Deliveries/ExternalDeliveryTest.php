@@ -39,8 +39,8 @@ class ExternalDeliveryTest extends TestCase
     {
         $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
         $variant = $this->phoneVariant();
-        $phoneOne = $this->addPhoneToStock($owner, $this->unitOne, $variant, $this->validImei(704));
-        $phoneTwo = $this->addPhoneToStock($owner, $this->unitTwo, $variant, $this->validImei(705));
+        $phoneOne = $this->addPhoneToStock($owner, $this->unitOne, $variant, $this->validImei(704), '5000');
+        $phoneTwo = $this->addPhoneToStock($owner, $this->unitTwo, $variant, $this->validImei(705), '5000');
         $service = app(ExternalDeliveryService::class);
 
         $first = $service->send([
@@ -62,7 +62,7 @@ class ExternalDeliveryTest extends TestCase
     public function test_temporary_delivery_is_not_a_sale_and_return_preserves_cycle_and_refunds_deposit(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(701));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(701), '5000');
         $cycle = $phone->activeCycle->id;
         $delivery = $this->send($owner, $phone);
         $this->assertSame(Custody::AtExternalParty, $phone->refresh()->current_custody);
@@ -82,7 +82,7 @@ class ExternalDeliveryTest extends TestCase
     public function test_handoff_resets_deposit_and_rotates_the_request_key_after_sending(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(703));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(703), '5000');
 
         $component = Livewire::actingAs($owner)
             ->test(StockHandoff::class, ['unitId' => (string) $this->unitOne->id])
@@ -107,7 +107,7 @@ class ExternalDeliveryTest extends TestCase
     public function test_pos_search_finds_outgoing_and_sold_due_phones_by_model_and_recipient(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(710));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(710), '5000');
         $delivery = $this->send($owner, $phone);
         $phone->variant->product->update(['model' => 'MODEL-LOOKUP-710']);
         foreach (['Neighbour Shop', 'MODEL-LOOKUP-710', $phone->primary_imei] as $term) {
@@ -131,7 +131,7 @@ class ExternalDeliveryTest extends TestCase
     public function test_configured_shop_credit_limit_still_applies_to_a_delivery_sale(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(713));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(713), '5000');
         $delivery = $this->send($owner, $phone);
         $delivery->customer->update(['credit_limit' => '1000.00']);
         Livewire::actingAs($owner)->test(StockHandoff::class, ['unitId' => (string) $this->unitOne->id])
@@ -145,7 +145,7 @@ class ExternalDeliveryTest extends TestCase
     public function test_full_payment_deducts_deposit_and_partial_due_can_be_collected_with_bkash(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(711));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(711), '5000');
         $delivery = $this->send($owner, $phone);
         Livewire::actingAs($owner)->test(StockHandoff::class, ['unitId' => (string) $this->unitOne->id, 'embedded' => true])
             ->call('openPhoneActions', $phone->id)->set('salePayment', 'FULL')->assertSet('paidNow', '8000.00')
@@ -154,7 +154,7 @@ class ExternalDeliveryTest extends TestCase
         $this->assertSame('0.00', $sale->due_total);
         $this->assertSame('9000.00', $sale->payments->sole()->amount);
 
-        $phoneTwo = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(712));
+        $phoneTwo = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(712), '5000');
         $second = $this->send($owner, $phoneTwo);
         Livewire::actingAs($owner)->test(StockHandoff::class, ['unitId' => (string) $this->unitOne->id])
             ->call('openPhoneActions', $phoneTwo->id)->set('salePayment', 'PARTIAL')->set('paidNow', '3000')
@@ -166,7 +166,7 @@ class ExternalDeliveryTest extends TestCase
     public function test_confirm_sale_applies_deposit_and_scan_imei_collects_only_that_invoice_due(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(702));
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(702), '5000');
         $delivery = $this->send($owner, $phone);
         $this->assertSame('SHOP', $delivery->customer->type->value);
         $delivery->customer->update(['credit_limit' => '50000.00']);

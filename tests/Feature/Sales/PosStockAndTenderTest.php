@@ -40,7 +40,7 @@ class PosStockAndTenderTest extends TestCase
     public function test_exact_payment_after_emi_uses_cash_price_and_clears_installment_terms(): void
     {
         $owner = $this->staff('owner', [$this->unitTwo->id]);
-        $phone = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1202));
+        $phone = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1202), '5000');
         Livewire::actingAs($owner)->test(PosTerminal::class)->call('addPhone', $phone->id)->set('lines.0.unit_price', '10000')->set('saleTerms', 'INSTALLMENT')->set('emiRate', '10')->set('payments.0.amount', '2000')
             ->call('setExactPayment', 'BKASH')->assertSet('saleTerms', 'PARTIAL')->assertSet('payments.0.amount', '10000.00')->assertViewHas('activeExactMethod', 'BKASH')->assertSee('bKash transaction ID (optional)')->call('complete')->assertHasNoErrors();
     }
@@ -71,13 +71,13 @@ class PosStockAndTenderTest extends TestCase
     {
         $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
         $this->actingAs($owner);
-        $phone = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1206));
+        $phone = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1206), '5000');
         app(PosUnitTransferService::class)->move($this->unitTwo->id, $this->unitOne->id, [$phone->id], $owner, (string) Str::uuid());
         app(SaleService::class)->post(['business_unit_id' => $this->unitOne->id, 'items' => [['line_type' => 'PHONE', 'serialized_unit_id' => $phone->id, 'unit_price' => '10000']], 'payments' => [['method' => 'CASH', 'amount' => '10000']]], $owner);
         $summary = collect(app(PosStockSummary::class)->forUnit($owner, $this->unitTwo->id))->keyBy('id');
         $this->assertSame(0, $summary[$this->unitOne->id]['stock']);
-        $this->assertSame(0,$summary[$this->unitOne->id]['transferred']);
-        $restricted = $this->staff('cashier',[$this->unitTwo->id]);
-        $this->assertCount(1,app(PosStockSummary::class)->forUnit($restricted,$this->unitTwo->id));
+        $this->assertSame(0, $summary[$this->unitOne->id]['transferred']);
+        $restricted = $this->staff('cashier', [$this->unitTwo->id]);
+        $this->assertCount(1, app(PosStockSummary::class)->forUnit($restricted, $this->unitTwo->id));
     }
 }

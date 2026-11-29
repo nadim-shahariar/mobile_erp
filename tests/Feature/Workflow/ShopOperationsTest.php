@@ -160,7 +160,7 @@ class ShopOperationsTest extends TestCase
         $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
         $this->actingAs($owner);
         app(UnitContext::class)->set($owner, $this->unitTwo);
-        $a = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1410));
+        $a = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1410), '15000');
         $b = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1411));
         $repair = app(PhoneRepairService::class)->send($b->id, $this->unitTwo->id, $owner, (string) Str::uuid(), 'Fix shop');
         $stock = $this->addPhoneToStock($owner, $this->unitTwo, $this->phoneVariant(), $this->validImei(1412));
