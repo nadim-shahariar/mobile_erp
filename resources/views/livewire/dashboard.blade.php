@@ -1,5 +1,5 @@
-<div>
-    <x-erp.page-header title="Control Center" subtitle="Live inventory truth across your authorised units. Every figure below is queried from posted records.">
+<div class="dashboard-workspace">
+    <x-erp.page-header title="Business overview" subtitle="Sales, inventory and the work that needs your attention.">
         <x-slot:actions>
             @can('inventory.create')
                 <a href="{{ route('inventory.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">
@@ -16,8 +16,12 @@
         </x-slot:actions>
     </x-erp.page-header>
 
-    <div class="mb-4 flex flex-wrap items-center gap-3">
-        <label for="dash-unit" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Scope</label>
+    <section class="erp-welcome mb-6 flex flex-wrap items-center justify-between gap-5">
+        <div class="relative z-10"><p class="mb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-indigo-200">{{ config('erp.company.name') }} · WORKSPACE</p><h2>Your business. A clearer view.</h2><p class="mt-2 text-xs leading-relaxed text-slate-300">A fresh start for today's sales, stock and customers.</p></div>
+        <div class="relative z-10 flex flex-wrap items-center gap-4"><div class="text-right"><p class="text-xs font-medium text-white">{{ \App\Support\BusinessClock::today()->format('l, d M') }}</p><p class="mt-1 text-[10px] text-slate-300">{{ \App\Support\BusinessClock::timezone() }}</p></div>@can('pos.sell')<a href="{{ route('pos.index') }}" class="rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20">Open POS terminal <span class="ml-2" aria-hidden="true">↗</span></a>@endcan</div>
+    </section>
+    <div class="mb-5 flex flex-wrap items-center gap-3">
+        <label for="dash-unit" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Viewing</label>
         <select id="dash-unit" wire:model.live="unitFilter" class="rounded-lg border-slate-300 py-1.5 pl-3 pr-8 text-sm focus:border-indigo-500 focus:ring-indigo-500">
             <option value="all">All my units</option>
             @foreach ($units as $unit)
@@ -27,57 +31,49 @@
         <span class="text-xs text-slate-500">Business day: {{ \App\Support\BusinessClock::today()->format('D, d M Y') }} ({{ config('erp.timezone') }})</span>
     </div>
 
-    @can('invoice.view')
-        <livewire:payment-reminders :unit-id="$unitFilter" :key="'dashboard-reminders-'.$unitFilter" />
-    @endcan
 
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <x-erp.stat label="Today's sales" :value="$currency.number_format((float) $salesSummary['sales_total']->amount, 2)" :hint="$salesSummary['sales_count'].' posted invoice(s)'" emphasis />
-        <x-erp.stat label="Collected today" :value="$currency.number_format((float) $salesSummary['collected_total']->amount, 2)" :hint="'Cash '.$currency.number_format((float) $salesSummary['collected_cash']->amount, 0).' · Bank '.$currency.number_format((float) $salesSummary['collected_bank']->amount, 0).' · MFS '.$currency.number_format((float) $salesSummary['collected_mfs']->amount, 0)" />
-        <x-erp.stat label="Outstanding due" :value="$currency.number_format((float) $salesSummary['outstanding_due']->amount, 2)" hint="Customer/shop receivables" />
+        <x-erp.stat icon="receipt" label="Today's sales" :value="$currency.number_format((float) $salesSummary['sales_total']->amount, 2)" :hint="$salesSummary['sales_count'].' posted invoice(s)'" emphasis featured />
+        <x-erp.stat icon="wallet" label="Collected today" :value="$currency.number_format((float) $salesSummary['collected_total']->amount, 2)" :hint="'Cash '.$currency.number_format((float) $salesSummary['collected_cash']->amount, 0).' · Bank '.$currency.number_format((float) $salesSummary['collected_bank']->amount, 0).' · MFS '.$currency.number_format((float) $salesSummary['collected_mfs']->amount, 0)" />
+        <x-erp.stat icon="clock" label="Outstanding due" :value="$currency.number_format((float) $salesSummary['outstanding_due']->amount, 2)" hint="Customer/shop receivables" />
         @can('reports.cost_profit')
             <x-erp.stat label="Gross profit today" :value="$currency.number_format((float) $salesSummary['gross_profit']->amount, 2)" :hint="'COGS '.$currency.number_format((float) $salesSummary['cogs_total']->amount, 2)" />
         @endcan
     </div>
 
-    <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <x-erp.stat label="Available phones" :value="number_format($summary['counts']['sellable'])" hint="In unit · available to sell" emphasis />
-        <x-erp.stat label="In transit" :value="number_format($summary['counts']['IN_TRANSIT'])" hint="Not sellable until received" />
-        <x-erp.stat label="With shops / persons" :value="number_format($summary['counts']['AT_EXTERNAL_PARTY'])" hint="Temporary deliveries · still owned" />
-        <x-erp.stat label="At repair vendor" :value="number_format($summary['counts']['AT_REPAIR_VENDOR'])" hint="Owned, not sellable" />
-        <x-erp.stat label="Pending transfers" :value="number_format($summary['pending_transfers'])" hint="Requested or dispatched" />
+    <div class="mb-3 mt-7 flex items-center gap-3"><h2 class="text-sm font-semibold tracking-tight text-slate-800">Inventory snapshot</h2><span class="h-px flex-1 bg-slate-200"></span></div>
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <x-erp.stat icon="cube" label="Available phones" :value="number_format($summary['counts']['sellable'])" hint="In unit · available to sell" emphasis />
+        <x-erp.stat icon="truck" label="In transit" :value="number_format($summary['counts']['IN_TRANSIT'])" hint="Not sellable until received" />
+        <x-erp.stat icon="users" label="With shops / persons" :value="number_format($summary['counts']['AT_EXTERNAL_PARTY'])" hint="Temporary deliveries · still owned" />
+        <x-erp.stat icon="repair" label="At repair vendor" :value="number_format($summary['counts']['AT_REPAIR_VENDOR'])" hint="Owned, not sellable" />
 
-        @if ($canSeeCost)
-            <x-erp.stat label="Phone stock value" :value="$currency.number_format((float) $summary['stock_value']->amount, 2)" hint="Sum of active acquisition cost bases in units" />
-            <x-erp.stat label="Accessory stock value" :value="$currency.number_format((float) $summary['accessory_value']->amount, 2)" hint="On hand × weighted average cost" />
-            <x-erp.stat label="Value in transit" :value="$currency.number_format((float) $summary['in_transit_value']->amount, 2)" hint="Cost basis currently moving" />
-            <x-erp.stat label="Value at repair" :value="$currency.number_format((float) $summary['repair_value']->amount, 2)" hint="Cost basis at vendors" />
-        @endif
-
-        <x-erp.stat label="Today's received purchases" :value="number_format($summary['today_purchase_count'])" :hint="$currency.number_format((float) $summary['today_purchases']->amount, 2).' at cost'" />
-        <x-erp.stat label="Low-stock accessories" :value="number_format($summary['low_stock_count'])" hint="At or below reorder point" />
-        <x-erp.stat label="Quarantined" :value="number_format($summary['counts']['RETURN_PENDING_INSPECTION'])" hint="Pending inspection" />
     </div>
 
-    <div class="mt-5 grid gap-5 xl:grid-cols-3">
+    @can('invoice.view')
+        <div class="mt-5"><livewire:payment-reminders :unit-id="$unitFilter" :key="'dashboard-reminders-'.$unitFilter" /></div>
+    @endcan
+
+    <div class="mt-6 grid gap-5 xl:grid-cols-3">
         <x-erp.card title="Stock by unit" description="Physically available handsets per branch." class="xl:col-span-1">
             <ul class="divide-y divide-slate-100">
                 @foreach ($summary['units'] as $unitRow)
-                    <li class="flex items-center justify-between py-2.5">
+                    <li class="py-4"><div class="flex items-center justify-between gap-3">
                         <div>
                             <p class="text-sm font-medium text-slate-800">{{ $unitRow['name'] }}</p>
-                            <p class="text-xs text-slate-500">{{ $summary['counts']['sellable'] > 0 ? 'Authorised' : 'No availability' }}</p>
+                            <p class="text-xs text-slate-500">{{ $unitRow['available'] > 0 ? 'Available to sell' : 'No stock available' }}</p>
                         </div>
                         <div class="text-right">
                             <p class="text-lg font-semibold tabular-nums text-slate-900">{{ number_format($unitRow['available']) }}</p>
                             <a href="{{ route('inventory.index', ['unit' => $unitRow['id']]) }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Open grid →</a>
-                        </div>
+                        </div></div>
+                        <div class="erp-stock-bar mt-3" role="img" aria-label="{{ $unitRow['name'] }}: {{ $unitRow['available'] }} available phones"><span style="width: {{ round($unitRow['available']/max(1,collect($summary['units'])->sum('available'))*100) }}%"></span></div>
                     </li>
                 @endforeach
             </ul>
         </x-erp.card>
 
-        <x-erp.card title="Recent inventory activity" description="Latest immutable IMEI events in scope." class="xl:col-span-2" flush>
+        <x-erp.card title="Recent inventory activity" description="The latest movements across your selected units." class="xl:col-span-2" flush>
             @if ($recent->isEmpty())
                 <p class="px-4 py-8 text-center text-sm text-slate-500">No inventory events yet. Add a phone or receive a purchase to begin the audit trail.</p>
             @else
@@ -103,7 +99,7 @@
         </x-erp.card>
     </div>
 
-    <div class="mt-5 grid gap-5 xl:grid-cols-2">
+    <div class="mt-5">
         <x-erp.card title="Accessories at or below reorder point" description="Order before you run out.">
             @if ($lowStock->isEmpty())
                 <p class="py-6 text-center text-sm text-slate-500">No accessory is below its reorder point.</p>
@@ -127,16 +123,19 @@
             @endif
         </x-erp.card>
 
-        <div class="rounded-xl border border-dashed border-slate-300 bg-white p-4">
-            <h2 class="text-sm font-semibold text-slate-800">Modules not enabled yet</h2>
-            <p class="mt-1 text-xs text-slate-600">The following are specified but intentionally absent from this build. No placeholder buttons or fabricated numbers are shown.</p>
-            <ul class="mt-3 grid gap-1.5 text-xs text-slate-600 sm:grid-cols-2">
-                <li>• Installment schedules (Phase 3)</li>
-                <li>• Repairs &amp; exchange (Phase 4)</li>
-                <li>• Expenses &amp; payroll (Phase 5)</li>
-                <li>• Full reports &amp; exports (Phase 6)</li>
-            </ul>
-            <p class="mt-3 text-xs text-slate-500">Progress is tracked in <span class="font-mono">IMPLEMENTATION_STATUS.md</span>.</p>
-        </div>
+
     </div>
+    <details class="erp-card mt-5 border bg-white p-5"><summary class="cursor-pointer text-sm font-semibold text-slate-700">Inventory value & operational details</summary><div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <x-erp.stat label="Pending transfers" :value="number_format($summary['pending_transfers'])" hint="Requested or dispatched" />
+
+        @if ($canSeeCost)
+            <x-erp.stat label="Phone stock value" :value="$currency.number_format((float) $summary['stock_value']->amount, 2)" hint="Current acquisition cost of available phones" />
+            <x-erp.stat label="Accessory stock value" :value="$currency.number_format((float) $summary['accessory_value']->amount, 2)" hint="On hand × weighted average cost" />
+            <x-erp.stat label="Value in transit" :value="$currency.number_format((float) $summary['in_transit_value']->amount, 2)" hint="Stock currently moving between units" />
+            <x-erp.stat label="Value at repair" :value="$currency.number_format((float) $summary['repair_value']->amount, 2)" hint="Stock held by repair vendors" />
+        @endif
+
+        <x-erp.stat label="Today's received purchases" :value="number_format($summary['today_purchase_count'])" :hint="$currency.number_format((float) $summary['today_purchases']->amount, 2).' at cost'" />
+        <x-erp.stat label="Low-stock accessories" :value="number_format($summary['low_stock_count'])" hint="At or below reorder point" />
+        <x-erp.stat label="Quarantined" :value="number_format($summary['counts']['RETURN_PENDING_INSPECTION'])" hint="Pending inspection" />    </div></details>
 </div>

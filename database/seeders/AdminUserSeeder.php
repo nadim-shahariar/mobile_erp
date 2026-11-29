@@ -10,19 +10,26 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * Creates the first owner account from environment variables.
+ * Legacy manual owner bootstrap. Normal installations use the browser wizard.
  *
- * NEVER leave the bootstrap password in place on a production deployment:
- * the seeder warns and the account must change it on first login.
+ * Requires explicit credentials and preserves existing owner accounts.
  */
 class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = (string) env('ERP_OWNER_EMAIL', 'owner@example.com');
-        $password = (string) env('ERP_OWNER_PASSWORD', 'ChangeMe!2026');
+        $email = (string) env('ERP_OWNER_EMAIL', '');
+        $password = (string) env('ERP_OWNER_PASSWORD', '');
+        if (User::whereHas('roles', fn ($query) => $query->where('name', 'owner'))->exists()) {
+            $this->command?->info('Existing owner preserved. Account credentials were not changed.');
 
-        $owner = User::query()->updateOrCreate(
+            return;
+        }
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 10) {
+            throw new \RuntimeException('Use /install to create the first admin, or explicitly configure ERP_OWNER_EMAIL and a password of at least 10 characters for manual seeding.');
+        }
+
+        $owner = User::query()->firstOrCreate(
             ['email' => $email],
             [
                 'name' => env('ERP_OWNER_NAME', 'Shop Owner'),
@@ -53,8 +60,5 @@ class AdminUserSeeder extends Seeder
             ],
         );
 
-        if ($password === 'ChangeMe!2026') {
-            $this->command?->warn('Bootstrap owner password is the default. Change it immediately after login.');
-        }
     }
 }

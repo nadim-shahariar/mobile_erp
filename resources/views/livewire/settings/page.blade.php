@@ -1,10 +1,15 @@
-<div class="mx-auto max-w-3xl">
-    <section class="mb-4 rounded-xl bg-white p-4 shadow"><h2 class="font-semibold">Optional purchasing features</h2><label class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="supplierAccounts"> Supplier purchase totals, paid / partial / due and due payment</label><label class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="purchaseLots"> Supplier lot orders, partial receipt and pending cancellations</label><p class="mt-2 text-sm text-slate-500">Use Save settings below to apply. Turning off a feature hides its tools; saved records are retained.</p></section>
-
+<div x-data="{ tab: 'shop' }" class="mx-auto min-w-0 max-w-5xl space-y-4">
     <x-erp.page-header title="Settings" subtitle="Shop branding, cash memo design and business preferences. Changes are saved for this installation." />
 
+    <nav class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Settings sections">@foreach(['shop'=>'Shop details','units'=>'Units','invoice'=>'Cash memo','advanced'=>'Advanced'] as $key=>$label)<button type="button" @click="tab='{{ $key }}'" :aria-pressed="tab==='{{ $key }}'" :class="tab==='{{ $key }}' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700'" class="rounded-lg border px-3 py-3 text-sm font-semibold">{{ $label }}</button>@endforeach</nav>
+    @if($errors->any())<div role="alert" class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+    <div x-show="tab==='units'" x-cloak><livewire:settings.unit-manager /></div>
+
     <form wire:submit="save" class="space-y-4">
-        <x-erp.card title="Units and default workplace" description="New work starts in the default unit. You can switch units from the header when needed.">
+<div x-show="tab==='advanced'" x-cloak>    <section class="mb-4 rounded-xl bg-white p-4 shadow"><h2 class="font-semibold">Optional purchasing features</h2><label class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="supplierAccounts"> Supplier purchase totals, paid / partial / due and due payment</label><label class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="purchaseLots"> Supplier lot orders, partial receipt and pending cancellations</label><p class="mt-2 text-sm text-slate-500">Use Save settings below to apply. Turning off a feature hides its tools; saved records are retained.</p></section>
+
+</div>
+        <x-erp.card x-show="tab==='units'" x-cloak title="Units and default workplace" description="New work starts in the default unit. You can switch units from the header when needed.">
             <label for="default-unit" class="text-sm font-semibold">Default unit</label>
             <select id="default-unit" wire:model="defaultUnitId" class="mt-1 w-full rounded-lg border-slate-300">
                 @foreach($businessUnits->where('is_active', true) as $businessUnit)<option value="{{ $businessUnit->id }}">{{ $unitDetails[$businessUnit->id]['name'] ?? $businessUnit->name }}</option>@endforeach
@@ -23,10 +28,10 @@
                 @endforeach
             </div>
         </x-erp.card>
-        <x-erp.card title="Business identity" description="Used across the software and on customer invoices.">
+        <x-erp.card x-show="tab==='shop'" x-cloak title="Shop / renter identity" description="gi_gadget is the software provider. Enter the shop renting this installation; its identity appears throughout POS and customer invoices.">
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <label for="settings-name" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Business name</label>
+                    <label for="settings-name" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Shop / renter name</label>
                     <input id="settings-name" type="text" wire:model="companyName" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
                     @error('companyName') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                 </div>
@@ -46,7 +51,7 @@
             </div>
         </x-erp.card>
 
-        <x-erp.card title="Cash memo / invoice design" description="Customize this installation for any shop. Save changes, then open the preview.">
+        <x-erp.card x-show="tab==='invoice'" x-cloak title="Cash memo / invoice design" description="Customize this installation for any shop. Save changes, then open the preview.">
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2"><label for="shop-logo" class="text-xs font-semibold text-slate-600">Shop logo (PNG, JPG or WebP, up to 2 MB)</label><input id="shop-logo" type="file" wire:model="logoUpload" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-sm">@error('logoUpload')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
                     @if ($logoAvailable)<img src="{{ route('branding.logo', ['v' => substr(hash('sha256', (string) config('erp.company.logo_path')), 0, 12)]) }}" alt="Current shop logo" class="mt-3 max-h-20 max-w-48 object-contain"><label class="mt-2 flex gap-2 text-xs"><input type="checkbox" wire:model="removeLogo">Remove current logo</label>@endif
@@ -61,7 +66,7 @@
             <a href="{{ route('invoices.preview') }}" target="_blank" rel="noopener" class="mt-4 inline-block rounded-lg border border-indigo-300 px-3 py-2 text-sm font-semibold text-indigo-700">Preview saved cash memo</a>
         </x-erp.card>
 
-        <x-erp.card title="Locale and money">
+        <x-erp.card x-show="tab==='shop'" x-cloak title="Locale and money">
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label for="settings-timezone" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Business timezone</label>
@@ -73,6 +78,7 @@
                     <p class="mt-1 text-[11px] text-slate-500">Timestamps are stored in UTC; business-day boundaries use this zone.</p>
                     @error('timezone') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                 </div>
+                <div><label for="currency-code" class="text-xs font-semibold text-slate-600">Currency code</label><input id="currency-code" wire:model="currencyCode" maxlength="3" placeholder="BDT / USD / INR" class="mt-1 w-full rounded-lg border-slate-300 text-sm">@error('currencyCode')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror</div>
                 <div>
                     <label for="settings-currency" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Currency symbol</label>
                     <input id="settings-currency" type="text" wire:model="currencySymbol" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
@@ -81,7 +87,7 @@
             </div>
         </x-erp.card>
 
-        <x-erp.card title="Policy defaults">
+        <x-erp.card x-show="tab==='advanced'" x-cloak title="Policy defaults">
             <div class="space-y-3">
                 <label class="flex items-start gap-2 text-sm text-slate-700">
                     <input type="checkbox" wire:model="requireImeiLuhn" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
@@ -102,14 +108,14 @@
             </div>
         </x-erp.card>
 
-        <div class="flex justify-end">
-            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Save settings</button>
+        <div class="sticky bottom-0 flex justify-end rounded-lg border bg-white p-3 shadow-sm">
+            <button type="submit" class="w-full sm:w-auto rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Save settings</button>
         </div>
     </form>
 
-    <x-erp.card class="mt-5" title="Build information">
+    <x-erp.card x-show="tab==='advanced'" x-cloak class="mt-5" title="Build information">
         <dl class="grid gap-2 text-sm sm:grid-cols-2">
-            <div><dt class="text-xs uppercase tracking-wide text-slate-500">Application</dt><dd class="text-slate-800">Mobile Shop ERP · Phase 1</dd></div>
+            <div><dt class="text-xs uppercase tracking-wide text-slate-500">Application</dt><dd class="text-slate-800">{{ config('erp.product.name','gi_gadget') }} · Shop management</dd></div>
             <div><dt class="text-xs uppercase tracking-wide text-slate-500">Laravel</dt><dd class="text-slate-800">{{ app()->version() }}</dd></div>
             <div><dt class="text-xs uppercase tracking-wide text-slate-500">PHP</dt><dd class="text-slate-800">{{ PHP_VERSION }}</dd></div>
             <div><dt class="text-xs uppercase tracking-wide text-slate-500">Storage timezone</dt><dd class="text-slate-800">UTC (business: {{ config('erp.timezone') }})</dd></div>

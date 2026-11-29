@@ -1,242 +1,34 @@
-<div class="mx-auto max-w-6xl">
-    <x-erp.page-header title="New purchase" subtitle="Draft first, then receive. Receiving registers each IMEI, opens its acquisition cycle and books accessory stock in one transaction.">
-        <x-slot:actions>
-            <a href="{{ route('purchases.index') }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back</a>
-        </x-slot:actions>
-    </x-erp.page-header>
-
-    @error('form')
-        <div class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-800">{{ $message }}</div>
-    @enderror
-
-    <form wire:submit="save" class="space-y-4">
-        <x-erp.card title="Document">
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                    <label for="purchase-unit" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Receiving unit</label>
-                    <select id="purchase-unit" wire:model="unitId" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <option value="">Select unit</option>
-                        @foreach ($units as $unit)
-                            <option value="{{ $unit->id }}">{{ $unit->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('unitId') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
-                <div>
-                    <label for="purchase-date" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Purchase date</label>
-                    <input id="purchase-date" type="date" wire:model="purchaseDate" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    @error('purchaseDate') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
-                <div>
-                    <label for="purchase-supplier" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Supplier</label>
-                    <select id="purchase-supplier" wire:model="supplierId" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <option value="">Individual seller / no supplier record</option>
-                        @foreach ($suppliers as $supplier)
-                            <option value="{{ $supplier->id }}">{{ $supplier->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('supplierId') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                    <a href="{{ route('suppliers.index') }}" class="mt-1 inline-block text-[11px] font-medium text-indigo-600 hover:text-indigo-700">Manage suppliers →</a>
-                </div>
-                <div>
-                    <label for="purchase-buying-party" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Buying party (sheet)</label>
-                    <input id="purchase-buying-party" type="text" wire:model="buyingParty" maxlength="180" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="Overrides the supplier name on handset cycles">
-                    @error('buyingParty') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
-                <div>
-                    <label for="purchase-reference" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Supplier reference / memo</label>
-                    <input id="purchase-reference" type="text" wire:model="reference" maxlength="120" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label for="purchase-method" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Payment method</label>
-                    <select id="purchase-method" wire:model="paymentMethod" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <option value="CASH">Cash</option>
-                        <option value="BANK_TRANSFER">Bank transfer</option>
-                        <option value="CARD">Card</option>
-                        <option value="BKASH">bKash</option>
-                        <option value="NAGAD">Nagad</option>
-                        <option value="OTHER">Other</option>
-                    </select>
-                </div>
-                <div class="sm:col-span-2 lg:col-span-3">
-                    <label for="purchase-notes" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Notes</label>
-                    <textarea id="purchase-notes" wire:model="notes" rows="2" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
-                </div>
-            </div>
-        </x-erp.card>
-
-        <x-erp.card title="Lines" description="One line per physical handset. Accessories are quantity lines.">
-            <x-slot:actions>
-                <button type="button" wire:click="addPhoneLine" class="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">+ Phone</button>
-                <button type="button" wire:click="addAccessoryLine" class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">+ Accessory</button>
-            </x-slot:actions>
-
-            @error('lines') <p class="mb-2 text-xs text-rose-600">{{ $message }}</p> @enderror
-
-            <div class="space-y-3">
-                @foreach ($lines as $index => $line)
-                    <div class="rounded-lg border border-slate-200 p-3" wire:key="line-{{ $index }}-{{ $line['line_type'] }}">
-                        <div class="mb-2 flex items-center justify-between">
-                            <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide {{ $line['line_type'] === 'PHONE' ? 'text-indigo-700' : 'text-slate-600' }}">
-                                {{ $line['line_type'] === 'PHONE' ? 'Serialized phone' : 'Accessory' }}
-                            </span>
-                            <button type="button" wire:click="removeLine({{ $index }})" class="text-xs font-medium text-rose-600 hover:text-rose-700">Remove</button>
-                        </div>
-
-                        <div class="grid gap-3 md:grid-cols-6">
-                            <div class="{{ $line['line_type'] === 'PHONE' ? 'md:col-span-4' : 'md:col-span-3' }}">
-                                <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Item</label>
-                                <select wire:model="lines.{{ $index }}.product_variant_id" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    <option value="">Select…</option>
-                                    @foreach ($line['line_type'] === 'PHONE' ? $phoneVariants : $accessoryVariants as $variant)
-                                        <option value="{{ $variant->id }}">{{ $variant->displayName() }} — {{ $variant->sku }}</option>
-                                    @endforeach
-                                </select>
-                                @error("lines.{$index}.product_variant_id") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
-                                <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Qty</label>
-                                <input type="number" min="1" wire:model="lines.{{ $index }}.quantity" @readonly($line['line_type'] === 'PHONE') class="mt-1 w-full rounded-lg border-slate-300 text-sm read-only:bg-slate-100 focus:border-indigo-500 focus:ring-indigo-500">
-                                @error("lines.{$index}.quantity") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
-                                <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Unit cost ({{ $currency }})</label>
-                                <input type="text" inputmode="decimal" wire:model="lines.{{ $index }}.unit_cost" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                @error("lines.{$index}.unit_cost") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                            </div>
-                        </div>
-
-                        @if ($line['line_type'] === 'PHONE')
-                            <div class="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-6">
-                                <div class="md:col-span-2">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">IMEI 1</label>
-                                    <input type="text" inputmode="numeric" wire:model="lines.{{ $index }}.imei_1" class="mt-1 w-full rounded-lg border-slate-300 font-mono text-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="15 digits">
-                                    @error("lines.{$index}.imei_1") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div class="md:col-span-2">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">IMEI 2</label>
-                                    <input type="text" inputmode="numeric" wire:model="lines.{{ $index }}.imei_2" class="mt-1 w-full rounded-lg border-slate-300 font-mono text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.imei_2") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div>
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Battery %</label>
-                                    <input type="number" min="0" max="100" wire:model="lines.{{ $index }}.battery_health" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.battery_health") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div>
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Cycles</label>
-                                    <input type="number" min="0" wire:model="lines.{{ $index }}.cycle_count" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.cycle_count") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div>
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Grade</label>
-                                    <input type="text" maxlength="20" wire:model="lines.{{ $index }}.condition_grade" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                </div>
-                                <div class="md:col-span-2">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Box / kit</label>
-                                    <input type="text" maxlength="60" wire:model="lines.{{ $index }}.box_kit" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                </div>
-                                <div class="md:col-span-2">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Expected selling price ({{ $currency }})</label>
-                                    <input type="text" inputmode="decimal" wire:model="lines.{{ $index }}.expected_selling_price" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.expected_selling_price") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div class="md:col-span-4">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Due / status reason</label>
-                                    <input type="text" maxlength="255" wire:model="lines.{{ $index }}.status_note" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.status_note") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div class="md:col-span-2">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Adapter name</label>
-                                    <input type="text" maxlength="120" wire:model="lines.{{ $index }}.adapter_name" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.adapter_name") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div class="md:col-span-1">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Adapter {{ $currency }}</label>
-                                    <input type="text" inputmode="decimal" wire:model="lines.{{ $index }}.adapter_price" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.adapter_price") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div class="md:col-span-2">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Cable name</label>
-                                    <input type="text" maxlength="120" wire:model="lines.{{ $index }}.cable_name" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.cable_name") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div class="md:col-span-1">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Cable {{ $currency }}</label>
-                                    <input type="text" inputmode="decimal" wire:model="lines.{{ $index }}.cable_price" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.cable_price") <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
-                                <div class="md:col-span-6">
-                                    <label class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Line note</label>
-                                    <input type="text" maxlength="500" wire:model="lines.{{ $index }}.notes" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                </div>
-                            </div>
-
-                            <div class="mt-3 flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                                @can('inventory.imei.override')
-                                    <label class="flex items-center gap-1.5">
-                                        <input type="checkbox" wire:model.live="lines.{{ $index }}.allow_legacy" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                        Legacy / unverified IMEI
-                                    </label>
-                                @endcan
-                                <label class="flex items-center gap-1.5">
-                                    <input type="checkbox" wire:model.live="lines.{{ $index }}.generate_internal_serial" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                    No IMEI — generate internal serial
-                                </label>
-                                @if ($line['allow_legacy'] || $line['generate_internal_serial'])
-                                    <input type="text" wire:model="lines.{{ $index }}.flag_reason" placeholder="Reason (required)" class="min-w-[220px] flex-1 rounded border-slate-300 py-1 text-xs focus:border-indigo-500 focus:ring-indigo-500">
-                                    @error("lines.{$index}.flag_reason") <span class="text-rose-600">{{ $message }}</span> @enderror
-                                @endif
-                            </div>
-                        @endif
-                    </div>
-                @endforeach
-            </div>
-        </x-erp.card>
-
-        <div class="grid gap-4 lg:grid-cols-3">
-            <x-erp.card title="Invoice totals" class="lg:col-span-2">
-                <div class="grid gap-4 sm:grid-cols-3">
-                    <div>
-                        <label for="purchase-discount" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Discount</label>
-                        <input id="purchase-discount" type="text" inputmode="decimal" wire:model.live="discountTotal" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        @error('discountTotal') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                    </div>
-                    <div>
-                        <label for="purchase-charges" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Other charges</label>
-                        <input id="purchase-charges" type="text" inputmode="decimal" wire:model.live="otherCharges" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        @error('otherCharges') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                    </div>
-                    <div>
-                        <label for="purchase-paid" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Paid now</label>
-                        <input id="purchase-paid" type="text" inputmode="decimal" wire:model.live="paidAmount" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        @error('paidAmount') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                    </div>
-                </div>
-                <dl class="mt-4 space-y-1.5 text-sm">
-                    <div class="flex justify-between text-slate-600"><dt>Subtotal</dt><dd class="tabular-nums">{{ $currency }}{{ number_format((float) $subtotal->amount, 2) }}</dd></div>
-                    <div class="flex justify-between text-slate-600"><dt>Total</dt><dd class="tabular-nums">{{ $currency }}{{ number_format((float) $total->amount, 2) }}</dd></div>
-                    <div class="flex justify-between font-semibold {{ $balance->isPositive() ? 'text-rose-700' : 'text-slate-800' }}"><dt>Balance due</dt><dd class="tabular-nums">{{ $currency }}{{ number_format((float) $balance->amount, 2) }}</dd></div>
-                </dl>
-                <p class="mt-3 text-[11px] leading-snug text-slate-500">Purchase payments settle supplier payable; they are never recorded as operating expense. Ledger posting arrives with the accounting module (Phase 2).</p>
-            </x-erp.card>
-
-            <x-erp.card title="Commit">
-                @if ($canReceive)
-                    <label class="flex items-start gap-2 text-sm text-slate-700">
-                        <input type="checkbox" wire:model="receiveNow" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                        <span>Receive into stock immediately</span>
-                    </label>
-                    <p class="mt-1 text-[11px] text-slate-500">Uncheck to save a draft that does not change stock.</p>
-                @else
-                    <p class="text-xs text-slate-600">You can save drafts. A manager with <span class="font-mono">purchase.approve</span> must receive stock.</p>
-                @endif
-                <button type="submit" class="mt-4 w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700" wire:loading.attr="disabled">
-                    <span wire:loading.remove>Save purchase</span>
-                    <span wire:loading>Saving…</span>
-                </button>
-                <a href="{{ route('purchases.index') }}" class="mt-2 block w-full rounded-lg border border-slate-300 px-4 py-2 text-center text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</a>
-            </x-erp.card>
-        </div>
-    </form>
-</div>
+<div class="mx-auto min-w-0 max-w-[1700px] space-y-4">
+@unless($embedded ?? false)<x-erp.page-header :title="($accessoryOnly ?? false) ? 'Receive accessories stock' : 'New purchase'" subtitle="Choose Mobile or Product, add rows, then enter your payment."><x-slot:actions>@unless($embedded ?? false)<a href="{{ route('purchases.index') }}" class="rounded-lg border px-3 py-2 text-sm">Back</a>@endunless</x-slot:actions></x-erp.page-header>@endunless
+<datalist id="purchase-brands">@foreach($brandNames as $name)<option value="{{ $name }}">@endforeach</datalist>
+<datalist id="purchase-suppliers">@foreach($suppliers as $supplier)<option value="{{ $supplier->name }}">{{ $supplier->phone }}</option>@endforeach</datalist>
+@foreach(['PHONE'=>$phoneVariants,'ACCESSORY'=>$accessoryVariants] as $kind=>$options)<datalist id="purchase-models-{{ $kind }}">@foreach($options as $variant)<option value="{{ $variant->displayName() }}">{{ $variant->sku }}</option><option value="{{ $variant->product->name }}">{{ $variant->product->model }}</option>@endforeach</datalist>@endforeach
+@foreach(['PHONE','ACCESSORY'] as $categoryType)<datalist id="purchase-category-{{ $categoryType }}">@foreach(\App\Domain\Catalog\ProductCategories::options($categoryType) as $option)<option value="{{ $option }}">@endforeach</datalist>@endforeach
+<form wire:submit="save" class="space-y-4">
+@if($errors->any())<div role="alert" class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+<section class="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-3">
+<label class="text-sm font-semibold">Supplier<input wire:model.live.debounce.300ms="supplierName" list="purchase-suppliers" placeholder="Type supplier name · select or add new" maxlength="180" class="mt-1 w-full rounded-lg border-slate-300 font-normal"><span class="mt-1 block text-xs font-normal text-slate-500">{{ $supplierId ? 'Existing supplier selected' : 'A new name is saved with this purchase.' }}</span></label>
+<label class="text-sm font-semibold">Receive at unit<select @disabled($accessoryOnly ?? false) wire:model.live="unitId" class="mt-1 w-full rounded-lg border-slate-300 font-normal">@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach</select></label>
+<label class="text-sm font-semibold">{{ ($accessoryOnly ?? false) ? 'Stock entry date' : 'Purchase date' }}<input type="date" wire:model="purchaseDate" class="mt-1 w-full rounded-lg border-slate-300 font-normal"></label>
+</section>
+<section class="min-w-0 overflow-hidden rounded-xl border bg-white">
+<div class="flex flex-wrap items-center justify-between gap-3 border-b p-3"><div class="flex flex-wrap gap-2" role="group" aria-label="Purchase entry type">@foreach(['PHONE'=>'Phone / iPad','ACCESSORY'=>'Accessories'] as $type=>$label)@if(!($accessoryOnly ?? false) || $type==='ACCESSORY')<button type="button" wire:click="$set('entryType','{{ $type }}')" aria-pressed="{{ $entryType===$type ? 'true' : 'false' }}" @class(['rounded-lg border px-4 py-2 text-sm font-semibold','bg-indigo-600 text-white'=>$entryType===$type,'bg-white text-slate-700'=>$entryType!==$type])>{{ $label }} ({{ collect($lines)->where('line_type',$type)->count() }})</button>@endif @endforeach</div><button type="button" wire:click="addLine" class="rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700">+ Add line</button></div>
+<p class="px-3 py-2 text-xs text-slate-500">Type a model / product name to see suggestions. New names are added when you save. {{ $entryType==='PHONE' ? 'One phone per row; duplicate a row for the same model with a different IMEI.' : 'Enter quantity and buying price per item.' }} Scroll sideways to see all columns.</p>
+<div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50"><tr><th class="p-2">#</th><th class="p-2">Category</th>@if($entryType==='PHONE')<th class="p-2">IMEI 1</th>@endif<th class="p-2">{{ $entryType==='PHONE' ? 'Model number / name' : 'Product name / model' }}</th>@if($entryType==='PHONE')<th class="p-2">Brand</th>@foreach(['storage'=>'Storage','ram'=>'RAM','color'=>'Colour','country'=>'Country variant','battery_health'=>'Battery %','cycle_count'=>'Cycle count','box_kit'=>'Box / kit','condition_grade'=>'Category / grade','imei_2'=>'IMEI 2'] as $key=>$label)<th class="whitespace-nowrap p-2">{{ $label }}</th>@endforeach @else<th class="p-2">Qty</th>@endif<th class="whitespace-nowrap p-2">Buying price</th><th class="whitespace-nowrap p-2">Asking sale price</th><th class="p-2">Line total</th><th class="p-2">Notes</th><th class="p-2">Actions</th></tr></thead><tbody>
+@foreach($lines as $index=>$line)@if($line['line_type']===$entryType)
+<tr wire:key="purchase-row-{{ $line['_key'] ?? $index }}" class="border-t align-top"><td class="p-2">{{ $index+1 }}</td><td class="p-1"><input wire:model.live.blur="lines.{{ $index }}.category_name" list="purchase-category-{{ $entryType }}" placeholder="Choose category" class="w-36 rounded border-slate-300 text-xs"></td>
+@if($entryType==='PHONE')<td class="p-1"><input wire:model="lines.{{ $index }}.imei_1" aria-label="IMEI 1 row {{ $index+1 }}" placeholder="Scan IMEI" class="w-44 rounded border-slate-300 font-mono text-xs"></td>@endif
+<td class="p-1"><input wire:model.live.debounce.400ms="lines.{{ $index }}.model_name" list="purchase-models-{{ $entryType }}" aria-label="Model row {{ $index+1 }}" placeholder="Type or choose model" class="w-56 rounded border-slate-300 text-xs"><span class="block px-1 py-1 text-[10px] {{ !empty($line['new_model']) ? 'text-indigo-700' : 'text-slate-500' }}">{{ !empty($line['new_model']) ? ($entryType==='PHONE' ? 'New model / specification' : 'New accessory') : (!empty($line['product_variant_id']) ? ($entryType==='PHONE' ? 'Existing model' : 'Existing accessory') : '') }}</span></td>
+@if($entryType==='PHONE')
+<td class="p-1"><input wire:model.live.blur="lines.{{ $index }}.brand_name" list="purchase-brands" aria-label="Brand row {{ $index+1 }}" class="w-32 rounded border-slate-300 text-xs"></td>
+@foreach(['storage','ram','color','country','battery_health','cycle_count','box_kit','condition_grade','imei_2'] as $field)<td class="p-1">@if($field==='condition_grade')<select wire:model="lines.{{ $index }}.condition_grade" class="w-32 rounded border-slate-300 text-xs"><option value="PRE_OWNED">Pre owned</option><option value="NEW">New</option>@foreach(['A','B','C'] as $grade)<option value="{{ $grade }}">Grade {{ $grade }}</option>@endforeach</select>@else<input @if(in_array($field,['battery_health','cycle_count'])) type="number" min="0" @if($field==='battery_health') max="100" @endif @endif wire:model.live.blur="lines.{{ $index }}.{{ $field }}" aria-label="{{ $field }} row {{ $index+1 }}" @class(['rounded border-slate-300 text-xs','w-44'=>$field==='imei_2','w-28'=>!in_array($field,['imei_2','battery_health','cycle_count']),'w-20'=>in_array($field,['battery_health','cycle_count'])])>@endif</td>@endforeach
+@else<td class="p-1"><input type="number" min="1" max="100000" wire:model.live.debounce.300ms="lines.{{ $index }}.quantity" aria-label="Quantity row {{ $index+1 }}" class="w-24 rounded border-slate-300 text-xs"></td>@endif
+<td class="p-1"><input inputmode="decimal" wire:model.live.debounce.300ms="lines.{{ $index }}.unit_cost" aria-label="Buying price row {{ $index+1 }}" class="w-28 rounded border-slate-300 text-right text-xs"></td><td class="p-1"><input inputmode="decimal" wire:model="lines.{{ $index }}.expected_selling_price" aria-label="Sale price row {{ $index+1 }}" class="w-28 rounded border-slate-300 text-right text-xs"></td><td class="whitespace-nowrap p-3 font-semibold">{{ $currency }}{{ number_format(is_numeric($line['unit_cost']) ? (float)$line['unit_cost']*max(1,(int)$line['quantity']) : 0,2) }}</td><td class="p-1"><input wire:model="lines.{{ $index }}.notes" maxlength="500" class="w-40 rounded border-slate-300 text-xs" aria-label="Notes row {{ $index+1 }}"></td><td class="p-2"><div class="flex gap-2"><button type="button" wire:click="duplicateLine({{ $index }})" class="rounded border px-2 py-1 text-indigo-700">Duplicate</button><button type="button" wire:click="removeLine({{ $index }})" class="rounded border px-2 py-1 text-rose-700">Remove</button></div></td></tr>
+@endif @endforeach
+</tbody></table></div><button type="button" wire:click="addLine" class="m-3 rounded-lg border border-dashed border-indigo-300 px-4 py-2 text-sm text-indigo-700">+ Add another {{ $entryType==='PHONE' ? 'mobile' : 'product' }}</button>
+</section>
+<div class="grid gap-4 lg:grid-cols-2"><section class="space-y-3 rounded-xl border bg-white p-4"><h2 class="font-semibold">Total & payment · all {{ count($lines) }} rows</h2><div class="grid grid-cols-2 gap-3"><label class="text-sm">Discount<input wire:model.live.debounce.300ms="discountTotal" inputmode="decimal" class="mt-1 w-full rounded border-slate-300"></label><label class="text-sm">Other charges<input wire:model.live.debounce.300ms="otherCharges" inputmode="decimal" class="mt-1 w-full rounded border-slate-300"></label></div><dl class="space-y-2 text-sm"><div class="flex justify-between"><dt>Subtotal</dt><dd>{{ $currency }}{{ $subtotal->formatted() }}</dd></div><div class="flex justify-between border-t pt-2 text-lg font-bold"><dt>Total purchase</dt><dd>{{ $currency }}{{ $total->formatted() }}</dd></div></dl><div class="grid gap-3 sm:grid-cols-2"><label class="text-sm">Payment now<input wire:model.live.debounce.300ms="paidAmount" inputmode="decimal" class="mt-1 w-full rounded border-slate-300"></label><label class="text-sm">Paid from<select wire:model="paymentMethod" class="mt-1 w-full rounded border-slate-300">@foreach(['CASH'=>'Cash','BANK_TRANSFER'=>'Bank','BKASH'=>'bKash','NAGAD'=>'Nagad','CARD'=>'Card','OTHER'=>'Other'] as $method=>$label)<option value="{{ $method }}">{{ $label }}</option>@endforeach</select></label></div><div class="flex justify-between rounded-lg bg-amber-50 p-3 font-semibold"><span>Remaining due</span><span>{{ $currency }}{{ $balance->formatted() }}</span></div><p class="text-xs text-slate-500">{{ $receiveNow ? 'After receiving, remaining due is added to the selected supplier’s account.' : 'Draft purchases do not change supplier accounts or stock until received.' }}</p>@if($supplierId)<p class="text-sm">Existing supplier due in this unit: {{ $currency }}{{ number_format((float)$existingSupplierDue,2) }}</p>@endif</section>
+<section class="space-y-4 rounded-xl border bg-white p-4"><details><summary class="cursor-pointer text-sm font-semibold">Reference & notes (optional)</summary><div class="mt-3 space-y-3"><label class="block text-sm">Supplier memo / reference<input wire:model="reference" maxlength="120" class="mt-1 w-full rounded border-slate-300"></label><label class="block text-sm">Purchase notes<textarea wire:model="notes" maxlength="1000" class="mt-1 w-full rounded border-slate-300"></textarea></label><label class="block text-sm">Individual seller name (if no supplier)<input wire:model="buyingParty" class="mt-1 w-full rounded border-slate-300"></label></div></details>
+@if($canReceive)<label class="flex gap-2 text-sm"><input type="checkbox" wire:model.live="receiveNow" class="rounded border-slate-300">Receive products into stock now</label>@else<p class="text-sm text-slate-500">Save as a draft for your manager to receive.</p>@endif
+<button wire:loading.attr="disabled" class="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white"><span wire:loading.remove>{{ $receiveNow && $canReceive ? 'Save purchase & receive stock' : 'Save draft purchase' }}</span><span wire:loading>Saving…</span></button></section></div>
+</form></div>

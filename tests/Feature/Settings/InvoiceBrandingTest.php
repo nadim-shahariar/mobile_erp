@@ -64,6 +64,16 @@ class InvoiceBrandingTest extends TestCase
         $this->actingAs($cashier)->get(route('invoices.preview'))->assertForbidden();
     }
 
+    public function test_renter_identity_currency_and_gi_gadget_branding_apply_to_login_and_pos(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        Livewire::actingAs($owner)->test(SettingsPage::class)->set('companyName', 'Renter Mobile Store')->set('currencyCode', 'USD')->set('currencySymbol', '$')->call('save')->assertHasNoErrors();
+        $this->actingAs($owner)->get(route('pos.index'))->assertOk()->assertSee('Renter Mobile Store')->assertSee('gi_gadget');
+        $this->assertSame('USD', Setting::get('currency.code'));
+        $this->post(route('logout'))->assertRedirect('/');
+        $this->get(route('login'))->assertOk()->assertSee('Renter Mobile Store')->assertSee('gi_gadget');
+    }
+
     public function test_cash_memo_preserves_sold_condition_after_handset_is_edited(): void
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);

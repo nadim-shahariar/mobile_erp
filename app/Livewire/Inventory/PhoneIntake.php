@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Inventory;
 
+use App\Domain\Catalog\ProductCategories;
 use App\Domain\Inventory\ManualIntakeService;
 use App\Domain\Inventory\ProductIntakeService;
 use App\Domain\Inventory\SerialIdentityService;
@@ -122,6 +123,10 @@ class PhoneIntake extends Component
 
     public string $productName = '';
 
+    public string $productCategory = '';
+
+    public string $deviceType = 'Phone';
+
     public string $productSku = '';
 
     public string $productBuyingPrice = '';
@@ -147,7 +152,7 @@ class PhoneIntake extends Component
     private bool $savingRows = false;
 
     private const PHONE_FIELDS = [
-        'restock', 'unitId', 'variantId', 'brandName', 'modelName', 'brandId', 'modelId', 'country',
+        'deviceType', 'restock', 'unitId', 'variantId', 'brandName', 'modelName', 'brandId', 'modelId', 'country',
         'colour', 'storage', 'ram', 'category', 'buyingParty', 'primaryImei', 'secondaryImei',
         'conditionGrade', 'batteryHealth', 'cycleCount', 'boxKit', 'acquisitionCost',
         'expectedSellingPrice', 'acquiredAt', 'notes', 'statusNote', 'adapterName',
@@ -155,7 +160,7 @@ class PhoneIntake extends Component
     ];
 
     private const PRODUCT_FIELDS = [
-        'unitId', 'productName', 'productSku', 'productSupplier', 'productBuyingPrice',
+        'unitId', 'productName', 'productCategory', 'productSku', 'productSupplier', 'productBuyingPrice',
         'productSellingPrice', 'productStock',
     ];
 
@@ -266,6 +271,7 @@ class PhoneIntake extends Component
             'cycleCount' => $unit->cycle_count === null ? null : (string) $unit->cycle_count,
             'conditionGrade' => $unit->condition_grade, 'boxKit' => $unit->box_kit,
             'expectedSellingPrice' => $unit->expected_selling_price,
+            'deviceType' => $unit->variant?->product?->category?->name ?? 'Phone',
             'category' => $unit->inventory_category ?? 'PRE_OWNED',
             'notes' => $unit->notes, 'statusNote' => $unit->status_note,
         ]);
@@ -283,6 +289,7 @@ class PhoneIntake extends Component
         $variant = ProductVariant::with('product')->where('sku', trim((string) $value))->first();
         if ($variant?->product?->product_type === ProductType::Accessory) {
             $this->productRows[$key]['productName'] = $variant->product->name;
+            $this->productRows[$key]['productCategory'] = $variant->product->category?->name ?? '';
             $this->productRows[$key]['productBuyingPrice'] = (string) $variant->default_purchase_price;
             $this->productRows[$key]['productSellingPrice'] = $variant->default_selling_price === null ? null : (string) $variant->default_selling_price;
         }
@@ -449,6 +456,7 @@ class PhoneIntake extends Component
             'storage' => ['nullable', 'string', 'max:60'],
             'ram' => ['nullable', 'string', 'max:60'],
             'category' => ['required', Rule::in(['PRE_OWNED', 'NEW'])],
+            'deviceType' => ['nullable', 'string', 'max:100'],
             'primaryImei' => ['nullable', 'string', 'max:32'],
             'secondaryImei' => ['nullable', 'string', 'max:32'],
             'conditionGrade' => ['nullable', 'string', 'max:20'],
@@ -527,6 +535,7 @@ class PhoneIntake extends Component
                     if (! $model) {
                         $this->authorize('catalog.manage');
                         $model = Product::create(['brand_id' => $brand->id, 'name' => trim($validated['modelName']),
+                            'category_id' => ProductCategories::resolve($validated['deviceType'] ?? 'Phone', 'PHONE'),
                             'model' => trim($validated['modelName']), 'product_type' => ProductType::Phone, 'is_active' => true]);
                     }
                     $variant = ProductVariant::firstOrCreate(
@@ -618,6 +627,7 @@ class PhoneIntake extends Component
             'unitId' => ['required', 'integer', Rule::in($user->accessibleUnitIds())],
             'productSupplier' => ['nullable', 'string', 'max:180'],
             'productName' => ['required', 'string', 'max:180'],
+            'productCategory' => ['nullable', 'string', 'max:100'],
             'productSku' => ['required', 'string', 'max:60'],
             'productBuyingPrice' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'productSellingPrice' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
@@ -633,6 +643,7 @@ class PhoneIntake extends Component
             $result = $products->add([
                 'supplier_name' => $validated['productSupplier'] ?? '',
                 'name' => $validated['productName'],
+                'category_name' => $validated['productCategory'],
                 'sku' => $validated['productSku'],
                 'buying_price' => $validated['productBuyingPrice'],
                 'selling_price' => $validated['productSellingPrice'],

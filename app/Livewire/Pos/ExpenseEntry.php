@@ -14,6 +14,7 @@ use App\Support\BusinessClock;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class ExpenseEntry extends Component
@@ -22,6 +23,9 @@ class ExpenseEntry extends Component
     public string $unitId = '';
 
     public bool $modalOpen = false;
+
+    #[Locked]
+    public bool $compact = false;
 
     public bool $historyOpen = false;
 
@@ -46,11 +50,13 @@ class ExpenseEntry extends Component
     #[Locked]
     public string $requestKey = '';
 
-    public function mount(string $unitId): void
+    public function mount(string $unitId, bool $compact = false): void
     {
         $this->unitId = $unitId;
+        $this->compact = $compact;
     }
 
+    #[On('open-pos-expense')]
     public function open(): void
     {
         $this->authorize('expense.create');

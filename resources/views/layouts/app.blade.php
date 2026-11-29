@@ -1,3 +1,6 @@
+@if(request()->boolean('quick') || request()->header('Sec-Fetch-Dest') === 'iframe' || (request()->header('Sec-Fetch-Dest') !== 'document' && str_contains((string)parse_url(request()->header('Referer',''),PHP_URL_QUERY),'quick=1')))
+@include('layouts.quick')
+@else
 @php
     $currentUser = auth()->user();
     $unitContext = app(\App\Support\UnitContext::class);
@@ -21,79 +24,48 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="h-full font-sans antialiased">
-<div x-data="{ sidebarOpen: false }" class="min-h-full">
+<body class="admin-shell h-full font-sans antialiased">
+<div x-data="{ sidebarOpen: false }" @keydown.escape.window="sidebarOpen=false" class="min-h-full">
     <div x-cloak x-show="sidebarOpen" x-transition.opacity class="fixed inset-0 z-30 bg-slate-900/60 lg:hidden" @click="sidebarOpen = false"></div>
 
     <aside
-        class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-slate-900 transition-transform duration-200 lg:translate-x-0"
+        class="erp-sidebar fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-slate-900 transition-transform duration-200 lg:translate-x-0"
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
     >
-        <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-800 px-4">
+        <div class="erp-sidebar-brand flex h-16 shrink-0 items-center gap-3 border-b border-slate-800 px-4">
             <x-erp.shop-mark />
             <div class="min-w-0">
                 <p class="truncate text-sm font-semibold text-white">{{ $companyName }}</p>
-                <p class="text-[11px] uppercase tracking-wider text-slate-400">Mobile Shop ERP</p>
+                <p class="text-[11px] uppercase tracking-wider text-slate-400">{{ config('erp.product.name','gi_gadget') }}</p>
             </div>
         </div>
 
-        <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-            <div>
-                <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">{{ __('Workspace') }}</p>
-                <div class="space-y-1">
-                    <x-erp.nav-item :href="route('dashboard')" :active="request()->routeIs('dashboard')" icon="home">{{ __('Control Center') }}</x-erp.nav-item>
-                    @can('pos.sell')
-                        <x-erp.nav-item :href="route('pos.index')" :active="request()->routeIs('pos.*')" icon="receipt">POS terminal</x-erp.nav-item>
-                    @endcan
-                    @can('invoice.view')
-                        <x-erp.nav-item :href="route('sales.index')" :active="request()->routeIs('sales.*')" icon="receipt">Sales &amp; invoices</x-erp.nav-item>
-                    @endcan
-                    @can('customer.view')
-                        @can('invoice.view')
-                        <x-erp.nav-item :href="route('payment-reminders')" :active="request()->routeIs('payment-reminders')" icon="clock">Payment reminders</x-erp.nav-item>
-                    @endcan
-                    <x-erp.nav-item :href="route('customers.index')" :active="request()->routeIs('customers.*')" icon="users">Customers</x-erp.nav-item>
-                    @endcan
-                    @can('inventory.view')
-                        <x-erp.nav-item :href="route('inventory.index')" :active="request()->routeIs('inventory.index')" icon="cube">{{ __('Inventory') }}</x-erp.nav-item>
-                        <x-erp.nav-item :href="route('imei.history')" :active="request()->routeIs('imei.history')" icon="clock">{{ __('IMEI History') }}</x-erp.nav-item>
-                    @endcan
-                    @can('purchase.view')
-                        <x-erp.nav-item :href="route('purchases.index')" :active="request()->routeIs('purchases.*')" icon="receipt">{{ __('Purchases') }}</x-erp.nav-item>
-                        @if(\App\Models\Setting::get('features.purchase_lots', true))<x-erp.nav-item :href="route('purchase-lots')" :active="request()->routeIs('purchase-lots')" icon="receipt">Lot orders</x-erp.nav-item>@endif
-                    @endcan
-                    @can('stock.transfer.view')
-                        <x-erp.nav-item :href="route('transfers.index')" :active="request()->routeIs('transfers.*')" icon="arrows">{{ __('Unit Transfers') }}</x-erp.nav-item>
-                    @endcan
-                </div>
+        <button type="button" @click="sidebarOpen=false" class="absolute right-2 top-2 rounded p-2 text-slate-400 lg:hidden" aria-label="Close navigation">✕</button>
+        <nav aria-label="Home navigation" class="flex-1 space-y-4 overflow-y-auto px-3 py-4">
+            <div class="space-y-1">
+                <x-erp.nav-item :href="route('dashboard')" :active="request()->routeIs('dashboard')" icon="home">Home</x-erp.nav-item>
+                @can('pos.sell')<x-erp.nav-item :href="route('pos.index')" :active="request()->routeIs('pos.*')" icon="receipt">POS terminal</x-erp.nav-item>@endcan
             </div>
-
-            <div>
-                <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">{{ __('Reference data') }}</p>
-                <div class="space-y-1">
-                    @can('catalog.view')
-                        <x-erp.nav-item :href="route('catalog.index')" :active="request()->routeIs('catalog.*')" icon="tag">{{ __('Catalog') }}</x-erp.nav-item>
-                    @endcan
-                    @can('supplier.view')
-                        <x-erp.nav-item :href="route('suppliers.index')" :active="request()->routeIs('suppliers.*')" icon="truck">{{ __('Suppliers') }}</x-erp.nav-item>
-                    @endcan
-                    @can('inventory.import')
-                        <x-erp.nav-item :href="route('imports.phones')" :active="request()->routeIs('imports.*')" icon="upload">{{ __('Excel Import') }}</x-erp.nav-item>
-                    @endcan
-                </div>
-            </div>
-
-            <div>
-                <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">{{ __('Administration') }}</p>
-                <div class="space-y-1">
-                    @can('staff.view')
-                        @can('payroll.run')<x-erp.nav-item :href="route('staff.salary')" :active="request()->routeIs('staff.salary')" icon="users">Staff salary</x-erp.nav-item>@endcan
-                        <x-erp.nav-item :href="route('staff.index')" :active="request()->routeIs('staff.*')" icon="users">{{ __('Staff & Access') }}</x-erp.nav-item>
-                    @endcan
-                    @can('settings.manage')
-                        <x-erp.nav-item :href="route('settings.index')" :active="request()->routeIs('settings.*')" icon="cog">{{ __('Settings') }}</x-erp.nav-item>
-                    @endcan
-                </div>
+            <details @if(request()->routeIs('inventory.*','accessories.*','purchases.*','purchase-lots','transfers.*','imei.history')) open @endif class="space-y-1">
+                <summary class="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Stock & purchasing</summary>
+                @can('inventory.view')<x-erp.nav-item :href="route('inventory.index')" :active="request()->routeIs('inventory.index')" icon="cube">Phone / iPad stock</x-erp.nav-item><x-erp.nav-item :href="route('accessories.index')" :active="request()->routeIs('accessories.*')" icon="tag">Accessories stock</x-erp.nav-item><x-erp.nav-item :href="route('imei.history')" :active="request()->routeIs('imei.history')" icon="clock">IMEI history</x-erp.nav-item>@endcan
+                @can('inventory.create')<x-erp.nav-item :href="route('inventory.create')" :active="request()->routeIs('inventory.create')" icon="cube">Add stock</x-erp.nav-item>@endcan
+                @can('purchase.view')<x-erp.nav-item :href="route('purchases.index')" :active="request()->routeIs('purchases.*')" icon="receipt">Purchases</x-erp.nav-item>@if(\App\Models\Setting::get('features.purchase_lots',true))<x-erp.nav-item :href="route('purchase-lots')" :active="request()->routeIs('purchase-lots')" icon="truck">Lot orders & receive</x-erp.nav-item>@endif @endcan
+                @can('stock.transfer.view')<x-erp.nav-item :href="route('transfers.index')" :active="request()->routeIs('transfers.*')" icon="arrows">Transfer history</x-erp.nav-item>@endcan
+            </details>
+            <details @if(request()->routeIs('product-sheet','sales.*','customers.*','suppliers.*','payment-reminders')) open @endif class="space-y-1">
+                <summary class="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Accounts & reports</summary>
+                @can('reports.cost_profit')@can('inventory.cost.view')<x-erp.nav-item :href="route('product-sheet')" :active="request()->routeIs('product-sheet')" icon="receipt">Stock & profit sheet</x-erp.nav-item>@endcan @endcan
+                @can('invoice.view')<x-erp.nav-item :href="route('sales.index')" :active="request()->routeIs('sales.*')" icon="receipt">Sales & invoices</x-erp.nav-item><x-erp.nav-item :href="route('payment-reminders')" :active="request()->routeIs('payment-reminders')" icon="clock">Payment reminders</x-erp.nav-item>@endcan
+                @can('customer.view')<x-erp.nav-item :href="route('customers.index')" :active="request()->routeIs('customers.*')" icon="users">Customers & due</x-erp.nav-item>@endcan
+                @can('supplier.view')<x-erp.nav-item :href="route('suppliers.index')" :active="request()->routeIs('suppliers.*')" icon="truck">Suppliers & payments</x-erp.nav-item>@endcan
+            </details>
+            <div class="space-y-1"><p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Shop management</p>
+                @can('catalog.view')<x-erp.nav-item :href="route('catalog.index')" :active="request()->routeIs('catalog.*')" icon="tag">Models & categories</x-erp.nav-item>@endcan
+                @can('inventory.import')<x-erp.nav-item :href="route('imports.phones')" :active="request()->routeIs('imports.*')" icon="upload">Excel import</x-erp.nav-item><x-erp.nav-item :href="route('inventory.bulk')" :active="request()->routeIs('inventory.bulk')" icon="cube">Bulk stock entry</x-erp.nav-item>@endcan
+                @can('payroll.run')<x-erp.nav-item :href="route('staff.salary')" :active="request()->routeIs('staff.salary')" icon="users">Staff salary</x-erp.nav-item>@endcan
+                @can('staff.view')<x-erp.nav-item :href="route('staff.index')" :active="request()->routeIs('staff.index')" icon="users">Staff & login access</x-erp.nav-item>@endcan
+                @can('settings.manage')<x-erp.nav-item :href="route('settings.index')" :active="request()->routeIs('settings.*')" icon="cog">Shop settings & units</x-erp.nav-item>@endcan
             </div>
         </nav>
 
@@ -104,9 +76,9 @@
     </aside>
 
     <div class="lg:pl-64">
-        <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-            <div class="flex h-16 items-center gap-3 px-4 lg:px-6">
-                <button type="button" class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" @click="sidebarOpen = true" aria-label="Open navigation">
+        <header class="erp-topbar sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+            <div class="flex min-h-[76px] flex-wrap items-center gap-3 px-3 py-3 lg:px-8">
+                <button type="button" class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" @click="sidebarOpen = true" aria-label="Open navigation" :aria-expanded="sidebarOpen">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
                 </button>
 
@@ -123,7 +95,7 @@
                         <form method="POST" action="{{ route('unit.switch') }}">
                             @csrf
                             <label for="unit-selector" class="sr-only">Active unit</label>
-                            <select id="unit-selector" name="unit_id" onchange="this.form.submit()" class="rounded-lg border-slate-300 py-1.5 pl-3 pr-8 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:ring-indigo-500">
+                            <select id="unit-selector" name="unit_id" onchange="this.form.submit()" class="max-w-40 rounded-lg border-slate-300 py-1.5 pl-3 pr-8 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:ring-indigo-500">
                                 @foreach ($availableUnits as $unit)
                                     <option value="{{ $unit->id }}" @selected($activeUnit?->id === $unit->id)>{{ $unit->name }}</option>
                                 @endforeach
@@ -162,7 +134,7 @@
             </div>
         </header>
 
-        <main class="px-4 py-6 lg:px-6">
+        <main class="erp-main min-w-0 px-3 py-4 sm:px-4 lg:px-6">
             @if (session('success'))
                 <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 6000)" class="mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                     <span class="font-medium">Done.</span><span>{{ session('success') }}</span>
@@ -193,3 +165,5 @@
 @livewireScripts
 </body>
 </html>
+
+@endif

@@ -16,6 +16,10 @@ class SetLocale
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->is('install', 'install/*')) {
+            return $next($request);
+        }
+
         $locale = $request->session()->get('locale');
 
         if ($locale === null && $request->user() !== null) {
@@ -56,6 +60,7 @@ class SetLocale
                 'company.phone' => 'erp.company.phone',
                 'company.email' => 'erp.company.email',
                 'timezone' => 'erp.timezone',
+                'currency.code' => 'erp.currency.code',
                 'currency.symbol' => 'erp.currency.symbol',
                 'policy.allow_negative_accessory_stock' => 'erp.policy.allow_negative_accessory_stock',
                 'policy.guest_expense_requires_name' => 'erp.policy.guest_expense_requires_name',

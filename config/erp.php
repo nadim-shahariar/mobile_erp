@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'product' => ['name' => 'gi_gadget'],
 
     /*
     |--------------------------------------------------------------------------
@@ -12,7 +13,7 @@ return [
     | the Settings screen; nothing here is a real business fact.
     */
     'company' => [
-        'name' => env('ERP_COMPANY_NAME', 'Mobile Shop ERP'),
+        'name' => env('ERP_COMPANY_NAME', 'Your shop'),
         'address' => env('ERP_COMPANY_ADDRESS', ''),
         'phone' => env('ERP_COMPANY_PHONE', ''),
         'email' => env('ERP_COMPANY_EMAIL', ''),

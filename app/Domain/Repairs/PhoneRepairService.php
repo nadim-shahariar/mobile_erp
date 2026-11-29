@@ -5,6 +5,7 @@ namespace App\Domain\Repairs;
 use App\Domain\Accounting\ChartOfAccounts;
 use App\Domain\Accounting\JournalPostingService;
 use App\Domain\Inventory\StockStateMachine;
+use App\Domain\Transfers\PosUnitTransferService;
 use App\Enums\Custody;
 use App\Enums\InventoryEventType;
 use App\Enums\PaymentMethod;
@@ -47,13 +48,18 @@ class PhoneRepairService
         });
     }
 
-    public function receive(int $repairId, string $cost, string $method, User $actor, ?string $notes = null): PhoneRepair
+    public function receive(int $repairId, string $cost, string $method, User $actor, ?string $notes = null, ?int $returnUnitId = null): PhoneRepair
     {
         $ticket = PhoneRepair::findOrFail($repairId);
         abort_unless($actor->can('repair.receive') && $actor->hasUnitAccess($ticket->business_unit_id), 403);
+        $returnUnitId ??= (int) $ticket->business_unit_id;
+        abort_unless($actor->hasUnitAccess($returnUnitId), 403);
+        if ($returnUnitId !== (int) $ticket->business_unit_id) {
+            abort_unless($actor->can('stock.transfer.create') && $actor->can('stock.transfer.approve'), 403);
+        }
         Validator::make(['cost' => $cost, 'method' => $method, 'notes' => $notes], ['cost' => 'required|numeric|decimal:0,2|min:0|max:999999999', 'method' => ['required', Rule::enum(PaymentMethod::class)], 'notes' => 'nullable|string|max:2000'])->validate();
 
-        return DB::transaction(function () use ($ticket, $cost, $method, $notes, $actor) {
+        return DB::transaction(function () use ($ticket, $cost, $method, $notes, $actor, $returnUnitId) {
             $phone = SerializedUnit::whereKey($ticket->serialized_unit_id)->lockForUpdate()->firstOrFail();
             $repair = PhoneRepair::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
             if ($repair->status === 'RECEIVED') {
@@ -75,7 +81,10 @@ class PhoneRepairService
             }
             app(StockStateMachine::class)->transition($phone, Custody::InUnit, $unit->id, InventoryEventType::RepairReceived, $actor, Sellability::Available, $notes ?? 'Returned from repair', $repair, ['repair_cost' => $value->amount, 'payment_method' => $method], 'repair:'.$repair->id.':receive');
             $repair->update(['status' => 'RECEIVED', 'cost' => $value->amount, 'payment_method' => $method, 'return_notes' => $notes, 'received_by' => $actor->id, 'received_at' => BusinessClock::utcNow()]);
-            AuditLogger::record('repair.received',$repair,['status' => 'OUT'],['cost' => $value->amount, 'payment_method' => $method, 'status' => 'RECEIVED'],null,$unit->id,$actor);
+            if ($returnUnitId !== $unit->id) {
+                app(PosUnitTransferService::class)->move($unit->id, $returnUnitId, [$phone->id], $actor, 'repair:'.$repair->id.':return-unit', 'Repair return to selected unit');
+            }
+            AuditLogger::record('repair.received', $repair, ['status' => 'OUT'], ['cost' => $value->amount, 'payment_method' => $method, 'status' => 'RECEIVED'], null, $unit->id, $actor);
 
             return $repair;
         });

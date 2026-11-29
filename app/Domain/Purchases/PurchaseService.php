@@ -6,6 +6,8 @@ namespace App\Domain\Purchases;
 
 use App\Domain\Accounting\ChartOfAccounts;
 use App\Domain\Accounting\JournalPostingService;
+use App\Domain\Catalog\AccessoryVariantResolver;
+use App\Domain\Catalog\PhoneVariantResolver;
 use App\Domain\Inventory\AccessoryStockService;
 use App\Domain\Inventory\ImeiNormalizer;
 use App\Domain\Inventory\InventoryIntakeService;
@@ -36,6 +38,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Purchase entry and receipt.
@@ -62,6 +65,23 @@ final class PurchaseService
      * @param  list<array{product_variant_id: int, line_type: string, quantity?: int, unit_cost: string, imei_1?: ?string, imei_2?: ?string, serial_payload?: ?array, notes?: ?string}>  $lines
      */
     public function create(array $header, array $lines, User $actor): Purchase
+    {
+        return DB::transaction(function () use ($header, $lines, $actor) {
+            foreach ($lines as $i => &$line) {
+                if (($line['line_type'] ?? '') === 'PHONE' && (($line['new_model'] ?? false) || empty($line['product_variant_id']))) {
+                    $line['product_variant_id'] = app(PhoneVariantResolver::class)->resolve($line, $actor, 'lines.'.$i)->id;
+                }
+                if (($line['line_type'] ?? '') === 'ACCESSORY' && (($line['new_model'] ?? false) || empty($line['product_variant_id']))) {
+                    $line['product_variant_id'] = app(AccessoryVariantResolver::class)->resolve($line, $actor, 'lines.'.$i)->id;
+                }
+            }
+            unset($line);
+
+            return $this->createResolved($header, $lines, $actor);
+        });
+    }
+
+    private function createResolved(array $header, array $lines, User $actor): Purchase
     {
         $unit = $this->assertUnit($header['business_unit_id'], $actor);
         $preparedLines = $this->prepareLines($lines);
@@ -290,6 +310,10 @@ final class PurchaseService
                 if ($line->line_type === LineType::Phone) {
                     $this->receivePhoneLine($locked, $line, $businessUnit, $actor);
                 } else {
+                    if ($line->expected_selling_price !== null && (string) $line->variant->default_selling_price !== (string) $line->expected_selling_price) {
+                        Gate::forUser($actor)->authorize('catalog.manage');
+                        $line->variant->update(['default_selling_price' => $line->expected_selling_price]);
+                    }
                     $this->accessoryStock->receive(
                         businessUnitId: $businessUnit->getKey(),
                         variantId: (int) $line->product_variant_id,
@@ -299,6 +323,7 @@ final class PurchaseService
                         actor: $actor,
                         source: $line,
                         note: "Purchase {$locked->document_no}",
+                        supplierId: $locked->supplier_id,
                     );
                 }
             }
@@ -564,7 +589,7 @@ final class PurchaseService
 
             $expectedSellingPrice = $line['expected_selling_price'] ?? null;
 
-            if ($lineType === LineType::Phone && $expectedSellingPrice !== null && $expectedSellingPrice !== '') {
+            if ($expectedSellingPrice !== null && $expectedSellingPrice !== '') {
                 $expected = Money::of($expectedSellingPrice);
 
                 if ($expected->isNegative()) {

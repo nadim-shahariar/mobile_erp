@@ -12,6 +12,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -66,6 +67,8 @@ class SettingsPage extends Component
 
     public string $currencySymbol = '৳';
 
+    public string $currencyCode = 'BDT';
+
     public bool $allowNegativeAccessoryStock = false;
 
     public bool $guestExpenseRequiresName = false;
@@ -95,11 +98,19 @@ class SettingsPage extends Component
         $this->companyPhone = (string) Setting::get('company.phone', config('erp.company.phone'));
         $this->companyEmail = (string) Setting::get('company.email', config('erp.company.email'));
         $this->timezone = (string) Setting::get('timezone', config('erp.timezone'));
+        $this->currencyCode = (string) Setting::get('currency.code', config('erp.currency.code'));
         $this->currencySymbol = (string) Setting::get('currency.symbol', config('erp.currency.symbol'));
         $this->allowNegativeAccessoryStock = (bool) Setting::get('policy.allow_negative_accessory_stock', config('erp.policy.allow_negative_accessory_stock'));
         $this->guestExpenseRequiresName = (bool) Setting::get('policy.guest_expense_requires_name', config('erp.policy.guest_expense_requires_name'));
         $this->lowStockAlerts = (bool) Setting::get('policy.low_stock_alerts', config('erp.policy.low_stock_alerts'));
         $this->requireImeiLuhn = (bool) Setting::get('imei.require_luhn', config('erp.imei.require_luhn'));
+    }
+
+    #[On('units-changed')]
+    public function refreshUnits(): void
+    {
+        $this->authorize('settings.manage');
+        $this->unitDetails = BusinessUnit::whereIn('id', auth()->user()->accessibleUnitIds())->ordered()->get()->mapWithKeys(fn ($unit) => [$unit->id => $unit->only('name', 'address', 'phone')])->all();
     }
 
     public function save(): void
@@ -130,6 +141,7 @@ class SettingsPage extends Component
             'companyPhone' => ['nullable', 'string', 'max:120'],
             'companyEmail' => ['nullable', 'email', 'max:190'],
             'timezone' => ['required', 'timezone'],
+            'currencyCode' => ['required', 'regex:/^[A-Za-z]{3}$/'],
             'currencySymbol' => ['required', 'string', 'max:8'],
             'allowNegativeAccessoryStock' => ['boolean'],
             'guestExpenseRequiresName' => ['boolean'],
@@ -148,6 +160,7 @@ class SettingsPage extends Component
             'company.phone' => ['value' => $validated['companyPhone'] ?: '', 'group' => 'company'],
             'company.email' => ['value' => $validated['companyEmail'] ?: '', 'group' => 'company'],
             'timezone' => ['value' => $validated['timezone'], 'group' => 'locale'],
+            'currency.code' => ['value' => strtoupper($validated['currencyCode']), 'group' => 'locale'],
             'currency.symbol' => ['value' => $validated['currencySymbol'], 'group' => 'locale'],
             'policy.allow_negative_accessory_stock' => ['value' => $validated['allowNegativeAccessoryStock'], 'group' => 'policy'],
             'policy.guest_expense_requires_name' => ['value' => $validated['guestExpenseRequiresName'], 'group' => 'policy'],

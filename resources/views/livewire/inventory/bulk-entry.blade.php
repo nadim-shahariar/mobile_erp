@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-4xl">
+<div class="mx-auto max-w-4xl"><datalist id="inline-brands">@foreach($brandNames as $name)<option value="{{ $name }}">@endforeach</datalist><datalist id="inline-models">@foreach($modelNames as $name)<option value="{{ $name }}">@endforeach</datalist>
     <x-erp.page-header title="Bulk IMEI entry" subtitle="Paste one handset per line from Excel (IMEI 1, optional IMEI 2, optional cost). Every row is validated before anything is booked.">
         <x-slot:actions>
             <a href="{{ route('imports.phones') }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Need models mixed? Use import wizard</a>
@@ -29,12 +29,7 @@
                 </div>
                 <div>
                     <label for="bulk-variant" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Model for every row</label>
-                    <select id="bulk-variant" wire:model="variantId" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <option value="">Select model</option>
-                        @foreach ($variants as $variant)
-                            <option value="{{ $variant->id }}">{{ $variant->displayName() }}</option>
-                        @endforeach
-                    </select>
+                    @include('livewire.catalog.inline-phone-model',['path'=>'modelDraft','phoneVariants'=>$variants])
                     @error('variantId') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                 </div>
                 <div>

@@ -7,7 +7,9 @@ namespace App\Livewire\Inventory;
 use App\Domain\Inventory\ImeiNormalizer;
 use App\Domain\Purchases\PurchaseService;
 use App\Exceptions\ErpException;
+use App\Models\Brand;
 use App\Models\BusinessUnit;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SerializedIdentifier;
 use App\Models\SerializedUnit;
@@ -22,6 +24,8 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class BulkEntry extends Component
 {
+    public array $modelDraft = ['new_model' => false, 'brand_name' => '', 'model_name' => '', 'storage' => '', 'ram' => '', 'country' => '', 'color' => '', 'product_variant_id' => ''];
+
     public string $unitId = '';
 
     public ?string $supplierId = null;
@@ -59,11 +63,12 @@ class BulkEntry extends Component
         }
 
         $this->supplierId = $this->supplierId === '' ? null : $this->supplierId;
+        $this->variantId = (string) ($this->modelDraft['product_variant_id'] ?: $this->variantId);
 
         $validated = $this->validate([
             'unitId' => ['required', 'integer', Rule::in($accessible)],
             'supplierId' => ['nullable', 'integer', 'exists:suppliers,id'],
-            'variantId' => ['required', 'integer', 'exists:product_variants,id'],
+            'variantId' => ['nullable', 'integer', 'exists:product_variants,id'],
             'unitCost' => ['required', 'numeric', 'min:0'],
             'purchaseDate' => ['required', 'date'],
             'payload' => ['required', 'string'],
@@ -86,13 +91,14 @@ class BulkEntry extends Component
             return;
         }
 
-        $variant = ProductVariant::query()->with('product')->findOrFail((int) $validated['variantId']);
+        $variant = empty($validated['variantId']) ? null : ProductVariant::query()->with('product')->findOrFail((int) $validated['variantId']);
 
         $lines = [];
 
         foreach ($parsed['rows'] as $row) {
             $lines[] = [
-                'product_variant_id' => $variant->getKey(),
+                ...$this->modelDraft,
+                'product_variant_id' => $variant?->getKey(),
                 'line_type' => 'PHONE',
                 'quantity' => 1,
                 'unit_cost' => $row['cost'] ?? (string) $validated['unitCost'],
@@ -219,6 +225,8 @@ class BulkEntry extends Component
 
         return view('livewire.inventory.bulk-entry', [
             'preview' => $preview,
+            'modelNames' => Product::phones()->where('is_active', true)->pluck('name')->unique(),
+            'brandNames' => Brand::orderBy('name')->pluck('name'),
             'variants' => ProductVariant::query()->with('product.brand')
                 ->whereHas('product', fn ($query) => $query->where('product_type', 'PHONE'))
                 ->get()

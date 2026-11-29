@@ -1,6 +1,10 @@
 <div>
+@if($lastTransferId)<p class="mb-3 rounded-lg bg-green-50 p-3 text-sm text-green-800">Transfer completed. <a href="{{ route('transfers.memo',$lastTransferId) }}" target="_blank" rel="noopener" class="font-semibold underline">Print transfer memo</a></p>@endif
+@if($transferPhoneId && $transferPhone)<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"><form wire:submit="confirmTransfer" class="w-full max-w-lg space-y-4 rounded-xl bg-white p-5 shadow-xl"><h2 class="text-lg font-semibold">Transfer phone</h2><p class="text-sm">{{ $transferPhone->displayName() }} · {{ $transferPhone->primaryIdentifier() }}</p><p class="text-sm text-slate-500">From: {{ $transferPhone->currentUnit?->name }}</p><label class="block text-sm">Transfer to<select wire:model="transferDestination" class="mt-1 w-full rounded-lg border-slate-300"><option value="">Choose destination unit</option>@foreach($businessUnits->where('is_active',true)->where('id','!=',$transferPhone->current_unit_id) as $branch)<option value="{{ $branch->id }}">{{ $branch->name }}</option>@endforeach</select></label><label class="block text-sm">Note (optional)<textarea wire:model="transferNotes" class="mt-1 w-full rounded-lg border-slate-300"></textarea></label>@foreach($errors->all() as $error)<p class="text-sm text-rose-600">{{ $error }}</p>@endforeach<div class="flex gap-2"><button type="button" wire:click="closeTransfer" class="rounded border px-3 py-2">Cancel</button><button wire:loading.attr="disabled" class="rounded bg-indigo-600 px-3 py-2 text-white">Confirm transfer</button></div></form></div>@endif
+
     <x-erp.page-header title="Inventory" subtitle="IMEI-level handset stock with live custody, sellability and cost basis. Edits are audited and never overwrite IMEI history.">
         <x-slot:actions>
+            @can('inventory.view')<a href="{{ route('accessories.index') }}" class="rounded-lg border px-3 py-2 text-sm font-semibold text-indigo-700">Accessories stock</a>@endcan
             @can('inventory.create')
                 <a href="{{ route('inventory.create') }}" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">Add stock</a>
             @endcan
@@ -244,7 +248,7 @@
                                         @endif
                                         @can('stock.transfer.create')
                                             @if ($unit->current_custody === \App\Enums\Custody::InUnit && $unit->sellability_status === \App\Enums\Sellability::Available)
-                                                <a href="{{ route('transfers.create', ['phone' => $unit->id]) }}" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Transfer</a>
+                                                @can('stock.transfer.approve')<button type="button" wire:click="openTransfer({{ $unit->id }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Transfer</button>@endcan
                                             @endif
                                         @endcan
                                     @endif

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire\Catalog;
 
+use App\Domain\Catalog\ProductCategories;
 use App\Enums\Custody;
 use App\Enums\ProductType;
 use App\Enums\Sellability;
 use App\Exceptions\ErpException;
 use App\Models\AccessoryStockBalance;
 use App\Models\Brand;
-use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SerializedUnit;
@@ -18,6 +18,7 @@ use App\Support\AuditLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -71,6 +72,9 @@ class ProductIndex extends Component
 
     public string $reorderPoint = '0';
 
+    #[On('catalog-model-added')]
+    public function refreshModelChoices(): void {}
+
     public function mount(): void
     {
         $this->authorize('viewAny', Product::class);
@@ -96,7 +100,7 @@ class ProductIndex extends Component
             $this->sku = (string) $product->sku;
             $this->isActive = $product->is_active;
             $this->newBrand = '';
-            $this->newCategory = '';
+            $this->newCategory = $product->category?->name ?? '';
         } else {
             $this->name = '';
             $this->productType = 'PHONE';
@@ -120,7 +124,7 @@ class ProductIndex extends Component
             'productType' => ['required', 'in:PHONE,ACCESSORY'],
             'brandId' => ['nullable', 'integer', 'exists:brands,id'],
             'newBrand' => ['nullable', 'string', 'max:120'],
-            'newCategory' => ['nullable', 'string', 'max:120'],
+            'newCategory' => ['nullable', 'string', 'max:100'],
             'model' => ['nullable', 'string', 'max:120'],
             'sku' => ['nullable', 'string', 'max:60', 'unique:products,sku'.($this->editingProductId ? ','.$this->editingProductId : '')],
             'isActive' => ['boolean'],
@@ -137,15 +141,7 @@ class ProductIndex extends Component
                 $brandId = $brand->id;
             }
 
-            $categoryId = null;
-
-            if (! empty($validated['newCategory'])) {
-                $category = Category::query()->firstOrCreate(
-                    ['slug' => Str::slug($validated['newCategory'])],
-                    ['name' => trim($validated['newCategory']), 'product_type' => $validated['productType']],
-                );
-                $categoryId = $category->id;
-            }
+            $categoryId = ProductCategories::resolve($validated['newCategory'], $validated['productType']);
 
             $attributes = [
                 'product_type' => $validated['productType'],
@@ -164,6 +160,9 @@ class ProductIndex extends Component
                 AuditLogger::record('catalog.product_updated', $product, $old, $attributes, null, null, auth()->user());
             } else {
                 $product = Product::create($attributes);
+                if ($product->product_type === ProductType::Accessory) {
+                    ProductVariant::create(['product_id' => $product->id, 'sku' => 'ACC-'.Str::uuid(), 'is_active' => true]);
+                }
                 AuditLogger::record('catalog.product_created', $product, [], $attributes, null, null, auth()->user());
             }
         } catch (ErpException $exception) {
@@ -222,10 +221,10 @@ class ProductIndex extends Component
         $variant = ProductVariant::create([
             'product_id' => $product->getKey(),
             'sku' => $validated['variantSku'] ?: null,
-            'storage' => $validated['storage'] ?: null,
-            'ram' => $validated['ram'] ?: null,
-            'color' => $validated['color'] ?: null,
-            'condition_grade' => $validated['variantCondition'] ?: null,
+            'storage' => $product->product_type === ProductType::Phone ? ($validated['storage'] ?: null) : null,
+            'ram' => $product->product_type === ProductType::Phone ? ($validated['ram'] ?: null) : null,
+            'color' => $product->product_type === ProductType::Phone ? ($validated['color'] ?: null) : null,
+            'condition_grade' => $product->product_type === ProductType::Phone ? ($validated['variantCondition'] ?: null) : null,
             'default_purchase_price' => $validated['defaultPurchasePrice'] ?: null,
             'default_selling_price' => $validated['defaultSellingPrice'] ?: null,
             'reorder_point' => (int) $validated['reorderPoint'],
@@ -279,6 +278,7 @@ class ProductIndex extends Component
             ->pluck('total', 'product_variant_id');
 
         return view('livewire.catalog.index', [
+            'variantIsPhone' => Product::find($this->variantProductId)?->product_type === ProductType::Phone,
             'products' => $products,
             'brands' => Brand::query()->orderBy('name')->get(),
             'accessoryStock' => $accessoryStock,

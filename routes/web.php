@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Installation\InstallController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LocaleSwitchController;
+use App\Http\Controllers\ProductLabelController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TransferMemoController;
 use App\Http\Controllers\UnitSwitchController;
@@ -11,6 +13,7 @@ use App\Livewire\Catalog\ProductIndex;
 use App\Livewire\Customers\CustomerIndex;
 use App\Livewire\Dashboard;
 use App\Livewire\Imports\PhoneImport;
+use App\Livewire\Inventory\Accessories;
 use App\Livewire\Inventory\BulkEntry;
 use App\Livewire\Inventory\ImeiHistory;
 use App\Livewire\Inventory\InventoryGrid;
@@ -22,6 +25,7 @@ use App\Livewire\Purchases\PurchaseForm;
 use App\Livewire\Purchases\PurchaseIndex;
 use App\Livewire\Purchases\PurchaseLots;
 use App\Livewire\Purchases\PurchaseShow;
+use App\Livewire\Reports\ProductLedger;
 use App\Livewire\Sales\SalesIndex;
 use App\Livewire\Settings\SettingsPage;
 use App\Livewire\Staff\StaffIndex;
@@ -30,6 +34,18 @@ use App\Livewire\Transfers\TransferForm;
 use App\Livewire\Transfers\TransferIndex;
 use App\Livewire\Transfers\TransferShow;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/branding/logo', [InvoiceController::class, 'logo'])->name('branding.logo');
+
+Route::prefix('install')->name('install.')->middleware('throttle:60,1')->group(function (): void {
+    Route::get('/', [InstallController::class, 'index'])->name('index');
+    Route::post('/unlock', [InstallController::class, 'unlock'])->middleware('throttle:5,1')->name('unlock');
+    Route::post('/database', [InstallController::class, 'database'])->name('database');
+    Route::post('/shop', [InstallController::class, 'shop'])->name('shop');
+    Route::post('/admin', [InstallController::class, 'admin'])->name('admin');
+    Route::post('/back/{step}', [InstallController::class, 'back'])->name('back');
+    Route::post('/finish', [InstallController::class, 'finish'])->name('finish');
+});
 
 Route::get('/', function () {
     return auth()->check()
@@ -45,11 +61,13 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
     Route::get('/pos', PosTerminal::class)->middleware('can:pos.sell')->name('pos.index');
     Route::get('/sales', SalesIndex::class)->middleware('can:viewAny,App\Models\Sale')->name('sales.index');
-    Route::get('/branding/logo', [InvoiceController::class, 'logo'])->name('branding.logo');
     Route::get('/invoice-preview', [InvoiceController::class, 'preview'])->middleware('can:settings.manage')->name('invoices.preview');
     Route::get('/invoices/{sale}', [InvoiceController::class, 'show'])->middleware('can:view,sale')->name('invoices.show');
     Route::get('/customers', CustomerIndex::class)->middleware('can:viewAny,App\Models\Customer')->name('customers.index');
 
+    Route::get('/product-sheet', ProductLedger::class)->middleware(['can:reports.cost_profit', 'can:inventory.cost.view'])->name('product-sheet');
+    Route::get('/accessories', Accessories::class)->middleware('can:inventory.view')->name('accessories.index');
+    Route::get('/product-labels', ProductLabelController::class)->middleware('can:inventory.view')->name('product-labels');
     Route::get('/inventory', InventoryGrid::class)->middleware('can:viewAny,App\Models\SerializedUnit')->name('inventory.index');
     Route::get('/inventory/new', PhoneIntake::class)->middleware('can:create,App\Models\SerializedUnit')->name('inventory.create');
     Route::get('/inventory/bulk-entry', BulkEntry::class)->middleware('can:import,App\Models\SerializedUnit')->name('inventory.bulk');

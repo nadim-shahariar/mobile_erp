@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Inventory;
 
+use App\Domain\Catalog\ProductCategories;
 use App\Enums\AccessoryMovementReason;
 use App\Enums\ProductType;
 use App\Exceptions\DomainRuleViolationException;
@@ -132,6 +133,10 @@ final class ProductIntakeService
                         throw DomainRuleViolationException::message('Supplier is inactive.', ['supplier_name' => 'Select an active supplier.']);
                     }
                 }
+                if (filled($data['category_name'] ?? null)) {
+                    $variant->product->update(['category_id' => ProductCategories::resolve($data['category_name'], 'ACCESSORY')]);
+                }
+
                 $balance = $this->stock->receive(
                     businessUnitId: $unit->getKey(),
                     variantId: $variant->getKey(),

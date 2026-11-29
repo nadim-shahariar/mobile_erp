@@ -10,7 +10,7 @@ class PurchaseLotLine extends Model
 
     protected function casts(): array
     {
-        return ['received_at' => 'datetime', 'unit_cost' => 'decimal:2'];
+        return ['received_at' => 'datetime', 'unit_cost' => 'decimal:2', 'expected_selling_price' => 'decimal:2'];
     }
 
     public function variant()

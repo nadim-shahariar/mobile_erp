@@ -1,19 +1,35 @@
 <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    @include('livewire.pos.sticker-dialog')
+    @if($quickToolInfo)
+    <div class="fixed inset-0 z-50 flex flex-col bg-slate-900/60 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="{{ $quickToolInfo[0] }}" x-data @keydown.escape.window="$wire.closeQuickTool()" @message.window="if($event.origin===window.location.origin && $event.source===$refs.quickFrame.contentWindow && $event.data?.type==='gi-close-quick') $wire.closeQuickTool()">
+        <section class="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+            <header class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-slate-50 p-3"><div><h2 class="font-semibold">{{ $quickToolInfo[0] }}</h2><p class="text-xs text-slate-500">Quick view · your sale stays open</p></div><button type="button" wire:click="closeQuickTool" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Done · back to POS ✕</button></header>
+            <iframe loading="eager" x-ref="quickFrame" wire:key="quick-tool-{{ $quickTool }}" src="{{ route($quickToolInfo[1],['quick'=>1]) }}" title="{{ $quickToolInfo[0] }}" class="min-h-0 w-full flex-1 border-0 bg-white"></iframe>
+        </section>
+    </div>
+    @endif
+
     @if($unitTransferOpen)
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"><form wire:submit="transferSelectedPhone" class="w-full max-w-lg space-y-4 rounded-xl bg-white p-5 shadow-xl"><h2 class="font-semibold">Transfer selected phone</h2><p class="text-sm">{{ \App\Models\SerializedUnit::find($transferPhoneId)?->displayName() }} · {{ \App\Models\SerializedUnit::find($transferPhoneId)?->primaryIdentifier() }}</p><label class="block text-sm">Destination unit<select wire:model="transferDestination" class="mt-1 w-full rounded border-slate-300"><option value="">Select unit</option>@foreach($units->where('id','!=',(int)$unitId) as $destinationUnit)<option value="{{ $destinationUnit->id }}">{{ $destinationUnit->name }}</option>@endforeach</select></label><p class="text-xs text-slate-500">Moves the phone from the current unit into the selected unit and removes it from this sale. A transfer memo will be available to print.</p>@error('unitTransfer')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror @error('transferDestination')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror<div class="flex gap-2"><button type="button" wire:click="$set('unitTransferOpen',false)" class="rounded border px-3 py-2">Close</button><button wire:loading.attr="disabled" class="rounded bg-indigo-600 px-3 py-2 text-white">Transfer now</button></div></form></div>
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"><form wire:submit="transferSelectedPhone" class="max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl bg-white p-5 shadow-xl"><h2 class="font-semibold">Transfer selected phones ({{ count($transferPhoneIds) }})</h2><div class="max-h-48 overflow-y-auto text-sm">@foreach($transferPhones as $transferPhone)<p>{{ $transferPhone->displayName() }} · {{ $transferPhone->primaryIdentifier() }}</p>@endforeach</div><label class="block text-sm">Destination unit<select wire:model="transferDestination" class="mt-1 w-full rounded border-slate-300"><option value="">Select unit</option>@foreach($units->where('id','!=',(int)$unitId) as $destinationUnit)<option value="{{ $destinationUnit->id }}">{{ $destinationUnit->name }}</option>@endforeach</select></label><label class="block text-sm">Note (optional)<textarea wire:model="transferNotes" maxlength="2000" class="mt-1 w-full rounded border-slate-300"></textarea></label>@error('transferNotes')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror<p class="text-xs text-slate-500">Moves all selected phones into the destination unit and removes them from this sale. A transfer memo will be available to print.</p>@error('unitTransfer')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror @error('transferDestination')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror<div class="flex gap-2"><button type="button" wire:click="$set('unitTransferOpen',false)" class="rounded border px-3 py-2">Close</button><button wire:loading.attr="disabled" class="rounded bg-indigo-600 px-3 py-2 text-white">Transfer now</button></div></form></div>
     @endif
 
     <div class="min-w-0 space-y-3">
+        @if(session('stockRefresh'))<p role="status" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ session('stockRefresh') }}</p>@endif
+        <section class="rounded-xl border bg-white p-3 shadow-sm" aria-label="POS quick tools"><div class="flex flex-wrap gap-2">
+        @can('expense.create')<button wire:click="$dispatch('open-pos-expense')" class="rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">+ Expense / salary</button>@endcan
+        <details class="min-w-0 flex-1"><summary class="cursor-pointer rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold">Counter tools · stock, receive & payments</summary><p class="mt-2 text-xs text-slate-500">Reports, catalog and shop settings are in Home’s sidebar.</p><div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">@foreach($quickTools as $toolKey=>$toolInfo)<button type="button" wire:click="openQuickTool('{{ $toolKey }}')" class="rounded-lg border px-3 py-2 text-left text-xs font-semibold text-slate-700">{{ $toolInfo[0] }}</button>@endforeach</div></details>
+        </div></section>
+
         @if($unit)<livewire:pos.repair-desk :unit-id="$unitId" :key="'repair-desk-'.$unitId" />@endif
 
     @if($lastUnitTransferId)<div class="mb-3 rounded-lg bg-green-50 p-3 text-sm text-green-800">Unit transfer completed. <a href="{{ route('transfers.memo',$lastUnitTransferId) }}" target="_blank" rel="noopener" class="font-semibold underline">Print transfer cash memo</a></div>@endif
 
         @can('invoice.view')
-            <livewire:payment-reminders :unit-id="$unitId" :key="'pos-reminders-'.$unitId" />
+            <details class="rounded-lg border bg-white p-3"><summary class="cursor-pointer text-sm font-semibold">Payment reminders</summary><livewire:payment-reminders :unit-id="$unitId" :key="'pos-reminders-'.$unitId" /></details>
         @endcan
-        @can('invoice.view')<livewire:pos.stock-handoff :unit-id="$unitId" :key="'stock-handoff-'.$unitId" />@endcan
+        @can('invoice.view')<livewire:pos.stock-handoff :embedded="true" :unit-id="$unitId" :key="'stock-handoff-'.$unitId" />@endcan
         @can('expense.create')
-            <livewire:pos.expense-entry :unit-id="$unitId" :key="'pos-expense-'.$unitId" />
+            <livewire:pos.expense-entry :compact="true" :unit-id="$unitId" :key="'pos-expense-'.$unitId" />
         @endcan
         <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div class="flex flex-wrap items-end gap-3">
@@ -25,7 +41,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="min-w-[260px] flex-1">
+                <div class="min-w-0 w-full sm:w-auto sm:flex-1">
                     <label for="pos-customer" class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Customer</label>
                     <div class="mt-1 flex items-center gap-2">
                     <select id="pos-customer" wire:change="selectCustomer($event.target.value)" class="min-w-0 flex-1 rounded-lg border-slate-300 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500">
@@ -63,54 +79,27 @@
                 <div class="flex flex-wrap items-start justify-between gap-2"><div><p class="font-semibold text-indigo-900">Incoming exchange product</p><p>{{ $incoming['kind'] === 'PHONE' ? $incoming['brandName'].' '.$incoming['modelName'].' · '.$incoming['primaryImei'] : $incoming['productName'].' · '.$incoming['productSku'] }}</p><p>Buying value: {{ $currency }}{{ number_format((float) $incoming['buyingPrice'], 2) }} · will be in stock</p></div><div class="flex gap-2"><button type="button" wire:click="openExchange" class="font-semibold text-indigo-700 underline">Edit incoming product</button><button type="button" wire:click="removeExchange" class="font-semibold text-rose-700 underline">Remove exchange</button></div></div>
             </div>
         @endif
-        <div class="grid gap-3 md:grid-cols-2">
-            <div class="relative rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                <label for="pos-phone-search" class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Add handset by IMEI / model</label>
-                <input id="pos-phone-search" type="search" wire:model.live.debounce.300ms="phoneSearch" placeholder="Scan or type IMEI, model, brand…" class="mt-1 w-full rounded-lg border-slate-300 font-mono text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                @error('phoneSearch') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                @if ($phoneResults->isNotEmpty())
-                    <ul class="absolute z-20 mt-1 w-[calc(100%-1.5rem)] divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-                        @foreach ($phoneResults as $result)
-                            <li>
-                                <button type="button" wire:click="addPhone({{ $result->id }})" class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-indigo-50">
-                                    <span>
-                                        <span class="block text-sm font-medium text-slate-800">{{ $result->displayName() }}</span>
-                                        <span class="block font-mono text-[11px] text-slate-500">{{ $result->primary_imei }}</span>
-                                    </span>
-                                    <span class="text-xs font-semibold tabular-nums text-slate-700">{{ $currency }}{{ number_format((float) ($result->expected_selling_price ?? $result->variant?->default_selling_price ?? 0), 2) }}</span>
-                                </button>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
+        <section class="rounded-xl border bg-white p-3 shadow-sm">
+            <form wire:submit="scanProduct"><label for="pos-product-search" class="text-sm font-semibold">Scan / search products</label><div class="mt-2 flex gap-2"><input id="pos-product-search" type="search" wire:model.live.debounce.250ms="phoneSearch" placeholder="IMEI, serial, SKU, model or accessory…" class="min-w-0 flex-1 rounded-lg border-slate-300"><button class="rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">Find</button></div></form>
+            @error('phoneSearch')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+            @error('accessorySearch')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+            <div class="max-h-72 overflow-y-auto divide-y">
+            @if($searchIdentity && !$phoneResults->contains('id',$searchIdentity->id))<button type="button" wire:click="selectScannedPhone({{ $searchIdentity->id }})" class="w-full p-3 text-left text-sm hover:bg-indigo-50">{{ $searchIdentity->displayName() }} · {{ $searchIdentity->primaryIdentifier() }}<span class="block text-xs text-amber-700">{{ $searchIdentity->current_custody->label() }} · Select to view actions</span></button>@endif
+            @foreach($phoneResults as $result)<button type="button" wire:click="selectScannedPhone({{ $result->id }})" class="block w-full p-3 text-left text-sm hover:bg-indigo-50">{{ $result->displayName() }}<span class="block text-xs text-slate-500">{{ $result->primaryIdentifier() }} · Add to sale / select for transfer or repair</span></button>@endforeach
+            @foreach($accessoryResults as $balance)<button type="button" wire:click="addAccessory({{ $balance->product_variant_id }})" class="block w-full p-3 text-left text-sm hover:bg-indigo-50">{{ $balance->variant?->displayName() }}<span class="block text-xs text-slate-500">Accessory · {{ $balance->qty_on_hand - $balance->qty_reserved }} available</span></button>@endforeach
             </div>
-
-            <div class="relative rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                <label for="pos-accessory-search" class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Add accessory</label>
-                <input id="pos-accessory-search" type="search" wire:model.live.debounce.300ms="accessorySearch" placeholder="Charger, cable, case, glass…" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                @error('accessorySearch') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                @if ($accessoryResults->isNotEmpty())
-                    <ul class="absolute z-20 mt-1 w-[calc(100%-1.5rem)] divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-                        @foreach ($accessoryResults as $balance)
-                            <li>
-                                <button type="button" wire:click="addAccessory({{ $balance->product_variant_id }})" class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-indigo-50">
-                                    <span>
-                                        <span class="block text-sm font-medium text-slate-800">{{ $balance->variant?->displayName() }}</span>
-                                        <span class="block text-[11px] text-slate-500">{{ $balance->qty_on_hand - $balance->qty_reserved }} available</span>
-                                    </span>
-                                    <span class="text-xs font-semibold tabular-nums text-slate-700">{{ $currency }}{{ number_format((float) $balance->variant?->default_selling_price, 2) }}</span>
-                                </button>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
-        </div>
+            @if($actionPhone)<div class="mt-2 rounded-lg bg-indigo-50 p-3 text-sm"><strong>{{ $actionPhone->displayName() }}</strong><p class="break-all text-xs">{{ $actionPhone->primaryIdentifier() }} · {{ $actionPhone->current_custody->label() }} · {{ $actionPhone->currentUnit?->name }}</p><p class="mt-1 text-xs text-indigo-700">Choose an action below Post sale.</p></div>@endif
+        </section>
 
         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
                 <h2 class="text-sm font-semibold text-slate-800">Sale items</h2>
-                <span class="text-xs text-slate-500">{{ count($lines) }} line(s)</span>
+                <div class="flex flex-wrap items-center gap-2"><span class="text-xs text-slate-500">{{ count($lines) }} line(s)</span>
+                @can('stock.transfer.approve')
+                    <button type="button" wire:click="selectAllTransferPhones" class="rounded border px-2 py-1 text-xs">Select all phones</button>
+
+                @endcan
+                </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
@@ -134,7 +123,7 @@
                             @endphp
                             <tr wire:key="pos-line-{{ $line['line_type'] }}-{{ $line['reference_id'] }}" class="align-top">
                                 <td class="px-3 py-2">
-                                    <p class="font-medium text-slate-800">{{ $line['description'] }}</p>
+                                    <div class="flex items-start gap-2">@if($line['line_type']==='PHONE')<input type="checkbox" wire:model.live="selectedPhoneIds" value="{{ $line['reference_id'] }}" aria-label="Select {{ $line['identifier'] }} for transfer" class="mt-1 rounded border-slate-300">@endif<p class="font-medium text-slate-800">{{ $line['description'] }}</p></div>
                                     <p class="text-[10px] uppercase tracking-wide text-slate-400">{{ $line['line_type'] }}</p>
                                 </td>
                                 <td class="px-3 py-2 font-mono text-xs text-slate-600">{{ $line['identifier'] ?? '—' }}</td>
@@ -156,14 +145,6 @@
                                 </td>
                                 <td class="px-2 py-2 text-right font-semibold tabular-nums text-slate-800">{{ $currency }}{{ number_format($lineTotal, 2) }}</td>
                                 <td class="px-2 py-2 text-right">
-                                    @if($line['line_type'] === 'PHONE')@can('stock.transfer.approve')@can('stock.transfer.create')<button type="button" wire:click="openUnitTransfer({{ $line['reference_id'] }})" class="rounded border border-indigo-200 px-2 py-1 text-xs font-semibold text-indigo-700">Unit transfer</button>@endcan
- @endcan
- @endif
-                                    @if($line['line_type'] === 'PHONE')
-                                        @can('repair.create')
-                                            <button type="button" wire:click="$dispatch('open-phone-repair', { phoneId: {{ $line['reference_id'] }} })" class="rounded border border-amber-300 px-2 py-1 text-xs font-semibold text-amber-700">Send to repair</button>
-                                        @endcan
-                                    @endif
                                     <button type="button" wire:click="removeLine({{ $index }})" class="rounded px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">✕</button>
                                 </td>
                             </tr>
@@ -183,7 +164,7 @@
 
     </div>
 
-    <aside class="space-y-3">
+    <aside class="min-w-0 space-y-3">
         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex items-center justify-between">
                 <h2 class="text-sm font-semibold text-slate-800">Invoice summary</h2>
@@ -215,13 +196,13 @@
             <div class="mt-3 space-y-2">
                 @foreach ($payments as $index => $payment)
                     <div class="rounded-lg border border-slate-200 p-2" wire:key="payment-{{ $paymentVersion }}-{{ $index }}">
-                        <div class="grid grid-cols-[1fr_90px_auto] gap-1.5">
-                            <select wire:model.live="payments.{{ $index }}.method" class="rounded border-slate-300 py-1 text-xs focus:border-indigo-500 focus:ring-indigo-500" aria-label="Payment method">
+                        <div class="grid grid-cols-[minmax(0,1fr)_80px_auto] gap-1.5">
+                            <select wire:model.live="payments.{{ $index }}.method" class="min-w-0 w-full rounded border-slate-300 py-1 text-xs focus:border-indigo-500 focus:ring-indigo-500" aria-label="Payment method">
                                 @foreach ($paymentMethods as $method)
                                     <option value="{{ $method->value }}">{{ $method->label() }}</option>
                                 @endforeach
                             </select>
-                            <input type="text" inputmode="decimal" wire:model.live="payments.{{ $index }}.amount" placeholder="0.00" class="rounded border-slate-300 px-1.5 py-1 text-right text-xs tabular-nums focus:border-indigo-500 focus:ring-indigo-500" aria-label="Payment amount">
+                            <input type="text" inputmode="decimal" wire:model.live="payments.{{ $index }}.amount" placeholder="0.00" class="min-w-0 w-full rounded border-slate-300 px-1.5 py-1 text-right text-xs tabular-nums focus:border-indigo-500 focus:ring-indigo-500" aria-label="Payment amount">
                             <button type="button" wire:click="removePayment({{ $index }})" class="rounded px-1 text-xs text-rose-600 hover:bg-rose-50">✕</button>
                         </div>
                         <input type="text" wire:model="payments.{{ $index }}.reference" placeholder="{{ ($payment['method'] ?? 'CASH') === 'BKASH' ? 'bKash transaction ID (optional)' : (($payment['method'] ?? 'CASH') === 'BANK_TRANSFER' ? 'Bank reference (optional)' : 'Reference (optional)') }}" class="mt-1 w-full rounded border-slate-300 px-1.5 py-1 text-[11px] focus:border-indigo-500 focus:ring-indigo-500">
@@ -277,7 +258,16 @@
                 <span wire:loading.remove wire:target="complete">{{ $exchangeEnabled ? 'Post exchange' : 'Post sale' }} · {{ $currency }}{{ number_format((float) $totals['total']->amount, 2) }}</span>
                 <span wire:loading wire:target="complete">Posting…</span>
             </button>
-            <p class="mt-2 text-[10px] leading-snug text-slate-500">The invoice, IMEI event, cycle close, accessory stock and double-entry journal are posted atomically. Posted invoices never change.</p>
+            <div class="mt-3 space-y-2 border-t pt-3" aria-label="Scanned phone actions">
+            @can('inventory.view')<button type="button" wire:click="openLabels" @disabled(!$labelProducts) class="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm font-semibold text-slate-800 disabled:opacity-40">Barcode / sticker labels ({{ count($labelProducts) }})</button>@endcan
+            @if($actionPhone && $actionPhone->current_custody === \App\Enums\Custody::AtRepairVendor)
+                @can('repair.receive')<button wire:click="returnScannedRepair" class="w-full rounded-lg bg-green-700 px-3 py-3 font-semibold text-white">Return to unit</button>@endcan
+            @else
+                <div class="grid grid-cols-2 gap-2">@can('stock.transfer.create')@can('stock.transfer.approve')<button wire:click="transferCurrentPhone" @disabled(!$actionPhone && !$selectedPhoneIds) class="rounded-lg border border-indigo-300 px-3 py-3 text-sm font-semibold text-indigo-700 disabled:opacity-40">Unit transfer{{ count($selectedPhoneIds) ? ' ('.count($selectedPhoneIds).')' : '' }}</button>@endcan @endcan
+                @can('repair.create')<button wire:click="repairCurrentPhone" @disabled(!$actionPhone || !$actionPhone->isSellable()) class="rounded-lg border border-amber-300 px-3 py-3 text-sm font-semibold text-amber-800 disabled:opacity-40">In repair</button>@endcan</div>
+                @if($actionPhone)@can('invoice.view')<button wire:click="openScannedPhoneActions" class="w-full rounded-lg border px-3 py-2 text-sm text-slate-700">Shop / person delivery · return · collect due</button>@endcan @endif
+            @endif
+            </div>
         </div>
 
         @include('livewire.pos.recent-transactions')

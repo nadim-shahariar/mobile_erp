@@ -63,10 +63,20 @@ final class ExpenseService
                 $users = User::where('is_active', true)->whereHas('businessUnits', fn ($q) => $q->where('business_units.id', $unit->id));
                 $recipient = ! empty($data['recipient_id']) ? $users->find($data['recipient_id'])
                     : $users->whereRaw('LOWER(name) = ?', [$normalized])->first();
-                if (! $recipient && ! empty($data['recipient_id'])) {
+                if ($recipient) {
+                    $linked = StaffMember::where('business_unit_id', $unit->id)->where('user_id', $recipient->id)->first();
+                    if ($linked) {
+                        if (! $linked->is_active) {
+                            throw ValidationException::withMessages(['recipient_name' => 'This staff member is inactive.']);
+                        }
+                        $staffMember = $linked;
+                        $recipient = null;
+                    }
+                }
+                if (! $recipient && ! $staffMember && ! empty($data['recipient_id'])) {
                     throw ValidationException::withMessages(['recipient_id' => 'Select an active staff member for this branch.']);
                 }
-                if (! $recipient) {
+                if (! $recipient && ! $staffMember) {
                     $staffMember = StaffMember::firstOrCreate(
                         ['business_unit_id' => $unit->id, 'normalized_name' => $normalized],
                         ['name' => $name, 'is_active' => true],

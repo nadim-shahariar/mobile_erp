@@ -25,3 +25,7 @@ Homestead.yaml
 Thumbs.db
 
 /.vite-build-*
+
+/storage/app/private/gi-installation/
+
+/.gi-env-*

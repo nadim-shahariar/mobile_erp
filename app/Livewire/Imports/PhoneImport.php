@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -55,6 +56,9 @@ class PhoneImport extends Component
     public string $purchaseDate = '';
 
     public bool $importOnlyValid = false;
+
+    #[On('catalog-model-added')]
+    public function refreshModelChoices(): void {}
 
     public function mount(UnitContext $unitContext): void
     {

@@ -1,4 +1,6 @@
 <div class="mx-auto max-w-6xl">
+    @can('catalog.manage')<livewire:catalog.quick-phone-model />@endcan
+
     <x-erp.page-header title="Import phones from Excel / CSV" subtitle="Upload → map columns → dry run → commit. Invalid rows are never imported silently, and committed rows become a real purchase receipt." />
 
     @error('commit')

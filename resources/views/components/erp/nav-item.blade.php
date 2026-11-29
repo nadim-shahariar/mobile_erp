@@ -4,7 +4,7 @@
         ? 'bg-indigo-600 text-white shadow-sm'
         : 'text-slate-300 hover:bg-slate-800/70 hover:text-white';
 @endphp
-<a href="{{ $href }}" {{ $attributes->merge(['class' => "group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition {$classes}"]) }}>
+<a href="{{ $href }}" @if($active) aria-current="page" @endif {{ $attributes->merge(['class' => "erp-nav-link group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition {$classes}"]) }}>
     <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
         @switch($icon)
             @case('cube')

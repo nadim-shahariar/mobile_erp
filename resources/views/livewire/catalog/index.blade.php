@@ -1,6 +1,9 @@
 <div>
-    <x-erp.page-header title="Catalog" subtitle="Products hold the model definition; variants are the sellable SKU/grade combination that phones and accessories attach to.">
+    @can('catalog.manage')<livewire:catalog.quick-phone-model />@endcan
+
+    <x-erp.page-header title="Catalog" subtitle="Phone / iPad models and accessories, organised by category.">
         <x-slot:actions>
+            @can('inventory.view')<a href="{{ route('accessories.index') }}" class="rounded-lg border px-3 py-2 text-sm font-semibold text-indigo-700">Accessories stock</a>@endcan
             @if ($canManage)
                 <button type="button" wire:click="openProductModal" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">New product</button>
             @endif
@@ -26,7 +29,7 @@
                         <th class="px-4 py-2.5 font-semibold">Product</th>
                         <th class="px-4 py-2.5 font-semibold">Type</th>
                         <th class="px-4 py-2.5 font-semibold">Brand</th>
-                        <th class="px-4 py-2.5 text-right font-semibold">Variants</th>
+                        <th class="px-4 py-2.5 text-right font-semibold">Stock items</th>
                         <th class="px-4 py-2.5 text-right font-semibold">Available stock</th>
                         <th class="px-4 py-2.5 font-semibold">Status</th>
                         <th class="px-4 py-2.5"></th>
@@ -39,7 +42,7 @@
                                 <p class="font-medium text-slate-900">{{ $product->name }}</p>
                                 <p class="text-xs text-slate-500">{{ $product->model ?? 'No model code' }} · {{ $product->sku ?? 'No SKU' }}</p>
                             </td>
-                            <td class="px-4 py-2.5"><x-erp.badge :tone="$product->product_type === \App\Enums\ProductType::Phone ? 'indigo' : 'slate'">{{ $product->product_type->label() }}</x-erp.badge></td>
+                            <td class="px-4 py-2.5"><span class="block text-xs text-slate-500">{{ $product->category?->name }}</span><x-erp.badge :tone="$product->product_type === \App\Enums\ProductType::Phone ? 'indigo' : 'slate'">{{ $product->product_type->label() }}</x-erp.badge></td>
                             <td class="px-4 py-2.5 text-slate-700">{{ $product->brand?->name ?? '—' }}</td>
                             <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ $product->variants_count }}</td>
                             <td class="px-4 py-2.5 text-right text-xs text-slate-600">
@@ -54,7 +57,7 @@
                             <td class="px-4 py-2.5"><x-erp.badge :tone="$product->is_active ? 'green' : 'slate'">{{ $product->is_active ? 'Active' : 'Inactive' }}</x-erp.badge></td>
                             <td class="px-4 py-2.5 text-right">
                                 @if ($canManage)
-                                    <button type="button" wire:click="openVariantModal({{ $product->id }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Add variant</button>
+                                    @if($product->product_type===\App\Enums\ProductType::Phone || $product->variants->isEmpty())<button type="button" wire:click="openVariantModal({{ $product->id }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">{{ $product->product_type === \App\Enums\ProductType::Phone ? 'Add phone specification' : 'Set up stock item' }}</button>@else<a href="{{ route('accessories.index') }}" class="rounded border px-2 py-1 text-xs text-indigo-700">Manage accessory stock</a>@endif
                                     <button type="button" wire:click="openProductModal({{ $product->id }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Edit</button>
                                 @endif
                             </td>
@@ -91,6 +94,7 @@
         @endif
     </div>
 
+    <datalist id="catalog-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options($productType) as $categoryName)<option value="{{ $categoryName }}">@endforeach</datalist>
     @if ($modal === 'product')
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 pt-16">
             <form wire:submit="saveProduct" class="w-full max-w-xl rounded-xl bg-white p-5 shadow-xl">
@@ -104,9 +108,9 @@
                     </div>
                     <div>
                         <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">Type</label>
-                        <select wire:model="productType" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                            <option value="PHONE">Phone</option>
-                            <option value="ACCESSORY">Accessory</option>
+                        <select wire:model.live="productType" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <option value="PHONE">Phone / iPad</option>
+                            <option value="ACCESSORY">Accessories</option>
                         </select>
                     </div>
                     <div>
@@ -123,8 +127,8 @@
                         <input type="text" wire:model="newBrand" placeholder="e.g. Nokia" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
                     </div>
                     <div>
-                        <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">New category</label>
-                        <input type="text" wire:model="newCategory" placeholder="e.g. Smartphone" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">Category · select or type new</label>
+                        <input type="text" wire:model="newCategory" list="catalog-category-options" placeholder="Choose category" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
                     </div>
                     <div>
                         <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">Model code</label>
@@ -151,15 +155,16 @@
     @if ($modal === 'variant')
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 pt-16">
             <form wire:submit="saveVariant" class="w-full max-w-xl rounded-xl bg-white p-5 shadow-xl">
-                <h2 class="text-base font-semibold text-slate-900">Add variant</h2>
-                <p class="mt-1 text-xs text-slate-500">A phone handset or stock item is always attached to a variant.</p>
+                <h2 class="text-base font-semibold text-slate-900">{{ $variantIsPhone ? 'Phone specification' : 'Accessory stock item' }}</h2>
+                <p class="mt-1 text-xs text-slate-500">Enter barcode, buying price and sale price.</p>
 
                 <div class="mt-4 grid gap-3 sm:grid-cols-2">
                     <div>
-                        <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">Variant SKU</label>
+                        <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">SKU / barcode</label>
                         <input type="text" wire:model="variantSku" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
                         @error('variantSku') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                     </div>
+                    @if($variantIsPhone)
                     <div>
                         <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">Storage</label>
                         <input type="text" wire:model="storage" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
@@ -176,6 +181,7 @@
                         <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">Grade</label>
                         <input type="text" wire:model="variantCondition" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
                     </div>
+                    @endif
                     <div>
                         <label class="text-xs font-semibold uppercase tracking-wide text-slate-600">Reorder point</label>
                         <input type="number" min="0" wire:model="reorderPoint" class="mt-1 w-full rounded-lg border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
@@ -194,7 +200,7 @@
 
                 <div class="mt-4 flex justify-end gap-2">
                     <button type="button" wire:click="$set('modal', null)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-                    <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Add variant</button>
+                    <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">{{ $product->product_type === \App\Enums\ProductType::Phone ? 'Add phone specification' : 'Set up stock item' }}</button>
                 </div>
             </form>
         </div>

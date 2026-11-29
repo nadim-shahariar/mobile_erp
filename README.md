@@ -1,8 +1,8 @@
-# Mobile Shop ERP
+# gi_gadget
 
 A production-oriented Laravel application for a single or multi-branch mobile handset shop, built against `MASTER_PROJECT_SPECIFICATION.md`.
 
-**Current build: Phase 0 + Phase 1 + Phase 2 core complete, with partial Phase 3–5.** That includes POS, customers/shops, invoices, dues and installment schedules, reminders, exchange/trade-in, temporary shop delivery, quick expenses, salary/advance ledger, and a double-entry ledger. Cashier shifts, returns/refunds, repairs, approval thresholds and the full report/export suite are **not implemented**; the UI does not pretend they are. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+**Current build: Phase 0 + Phase 1 + Phase 2 core complete, with partial Phase 3–5.** That includes POS, customers/shops, invoices, dues and installment schedules, reminders, exchange/trade-in, temporary shop delivery, quick expenses, salary/advance ledger, and a double-entry ledger. Cashier shifts, returns/refunds, approval thresholds and the full report/export suite are **not implemented**; the UI does not pretend they are. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ---
 
@@ -27,7 +27,7 @@ A production-oriented Laravel application for a single or multi-branch mobile ha
 - **Roles, units, staff, settings, audit log** — owner/manager/cashier/staff with server-side permissions and unit scope.
 - **Bilingual shell** — English + Bangla navigation/common labels; full translation is a later phase.
 
-Deliberately absent: cashier shifts, returns/refunds/credit notes, repairs, approval thresholds, full report pages/exports, 80 mm thermal printing, and automatic carry-forward of excess salary advances. The A4 invoice and configurable invoice branding are implemented.
+Deliberately absent: cashier shifts, returns/refunds/credit notes, approval thresholds, full report pages/exports, 80 mm thermal printing, and automatic carry-forward of excess salary advances. The A4 invoice and configurable invoice branding are implemented.
 
 ---
 
@@ -41,63 +41,57 @@ Deliberately absent: cashier shifts, returns/refunds/credit notes, repairs, appr
 
 ---
 
-## Installation (local, SQLite)
+## First installation after Git clone / pull
+
+Use one installation folder and one separate database per rented shop. `gi_gadget` is the software identity; the renter’s shop name, currency and logo are editable in **Settings → Shop / renter identity**.
 
 ```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-
-# .env: DB_CONNECTION=sqlite (default), ERP_* values, owner credentials
-php artisan migrate --seed
-
-# assets (Tailwind/Alpine)
-npm install
-npm run build
-
+# From the project folder, after cloning/pulling the source:
+composer run setup
 php artisan serve
-# open http://127.0.0.1:8000
 ```
 
-`migrate --seed` creates permissions, the two placeholder business units and the bootstrap owner from `ERP_OWNER_*`. There is **no public registration**; the owner creates staff accounts in the app.
+`composer run setup` installs PHP dependencies, prepares `.env` and `APP_KEY` only when missing, prints a one-time **Installation key**, installs frontend dependencies and builds assets. It does not seed demo products or a default-password owner.
 
-### Optional demo data (clearly labelled DEMO)
+Open **http://127.0.0.1:8000/install** (or your hosted domain). First visits to the app redirect here until installation is complete:
+
+1. Check requirements and enter the Installation key printed in the terminal. To see the same key again, run `php artisan gi:prepare`.
+2. Choose MySQL, MariaDB or SQLite. For MySQL/MariaDB, first create an **empty database** and a database user in your hosting panel; enter database name, user, password, host and port. SQLite needs only a simple database name and creates its own local file. Existing databases containing tables are rejected at the connection step.
+3. Enter the renter’s shop name, address, phone, optional logo, currency code/symbol, timezone and first unit name.
+4. Enter the first admin’s name, email and password. No shared default credentials are created.
+5. Review and install. Tables, permissions, accounts and the first unit/admin are created; then sign in with the chosen email/password.
+
+Use **Settings** to change renter branding or add units later, and **Staff and access** to add salary-only staff or login accounts with custom permissions. Each rented shop’s data is isolated by its database; this is a separate-installation model, not multiple tenants sharing one login/database.
+
+### Hosted installation
+
+Point the domain’s document root at this project’s **public/** directory, enable HTTPS and run the commands as the application’s deployment user. PHP must be able to read/write `.env`, `storage/`, `database/` for SQLite, and `bootstrap/cache/`. The setup key and installation lock are private files under `storage/app/private/gi-installation/`; do not publish that folder. Uploads are limited to PNG/JPG/WebP logos (2 MB).
+
+The installer works without a database-backed session or cache and without the Vite development server. After setup, database credentials stay in `.env`, passwords are hashed, and the installer is locked. Keep the installation lock and `.env` when deploying updates. An existing legacy shop with user accounts is also treated as installed and cannot be claimed by the wizard.
+
+### Updating an installed shop
 
 ```bash
-php artisan db:seed --class=StaffSeeder      # manager/cashier/staff demo accounts
-php artisan db:seed --class=DemoDataSeeder   # demo catalogue, suppliers, phones, accessories
-```
-
-| Account | Email | Password | Role | Units |
-|---|---|---|---|---|
-| Owner | `owner@example.com` | `ChangeMe!2026` | owner | U1, U2 |
-| Manager | `manager@example.com` | `Demo!Pass2026` | manager | U1, U2 |
-| Cashier | `cashier@example.com` | `Demo!Pass2026` | cashier | U1 |
-| Staff | `staff@example.com` | `Demo!Pass2026` | staff | U2 |
-
-Change the owner password immediately. Demo rows are not real shop history.
-
-### Production (MySQL 8)
-
-```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=mobile_shop_erp
-DB_USERNAME=...
-DB_PASSWORD=...
-```
-
-```bash
+git pull
+composer install --no-dev --optimize-autoloader
+npm ci
+npm run build
 php artisan migrate --force
 php artisan config:cache
 php artisan route:cache
-npm ci && npm run build
 ```
 
-Before going live: change owner credentials, set `APP_DEBUG=false`, configure HTTPS, mail, queue worker and nightly backups, then run `php artisan test` against a MySQL test database (the suite itself defaults to SQLite `:memory:`).
+Do **not** run fresh/reset migrations or seed a bootstrap owner during an update. Composer’s preparation step detects an existing shop and leaves its credentials and branding unchanged. Keep backups of the database, `.env` and uploaded logos before deployments.
 
 ---
+
+## Daily work from POS
+
+- **POS → Quick tools** opens customers, suppliers, salary, invoices, lot orders, models, import and stock in a popup. Close **Done · back to POS** to keep working on the current sale.
+- **Staff salary → + Add staff** creates a salary-only staff member on that screen. Email and login can be added later from Staff & login access.
+- **Inventory → Transfer** asks for the destination and an optional note, then confirms the move in place. It does not open a separate transfer page.
+- **Lot orders:** create an order with model, quantity and per-phone price. Leave IMEI empty until arrival. Open **Receive phones**, choose the model being scanned and scan received IMEIs. Choose due/paid/partial payment and click **Add received phones to stock**. Phones not received stay pending; cancel them only if they will not arrive.
+- Phone, purchase, lot and bulk entry support typing a new model/variant and saving with the entry. Catalog and Excel import also provide **Type / add phone model** without leaving the current screen.
 
 ## First-run walkthrough
 
@@ -121,7 +115,7 @@ Before going live: change owner credentials, set `APP_DEBUG=false`, configure HT
 ## Testing
 
 ```bash
-php artisan test                 # 183 tests, 881 assertions (SQLite in-memory)
+php artisan test                 # SQLite test suite, including isolated installer databases
 ./vendor/bin/pint --test         # code style
 ```
 

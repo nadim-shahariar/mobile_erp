@@ -38,6 +38,21 @@ class AccessoryStockMovement extends Model
         ];
     }
 
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function stockSupplierName(): string
+    {
+        return $this->supplier?->name ?? ($this->source instanceof PurchaseLine ? $this->source->purchase?->supplier?->name : null) ?? 'Not recorded';
+    }
+
+    public function stockDate(): string
+    {
+        return $this->source instanceof PurchaseLine ? $this->source->purchase->purchase_date->toDateString() : $this->created_at->timezone(config('erp.timezone'))->toDateString();
+    }
+
     /** @return BelongsTo<BusinessUnit, $this> */
     public function businessUnit(): BelongsTo
     {

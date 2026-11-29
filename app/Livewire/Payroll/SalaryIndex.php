@@ -9,9 +9,12 @@ use App\Models\BusinessUnit;
 use App\Models\SalaryMonth;
 use App\Models\StaffMember;
 use App\Models\User;
+use App\Support\AuditLogger;
 use App\Support\BusinessClock;
 use App\Support\Money;
 use App\Support\UnitContext;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -23,6 +26,46 @@ class SalaryIndex extends Component
     public string $month = '';
 
     public array $salaryInputs = [];
+
+    public bool $addStaffOpen = false;
+
+    public string $newStaffName = '';
+
+    public string $newStaffSalary = '';
+
+    public function openAddStaff(): void
+    {
+        $this->authorize('payroll.run');
+        abort_unless(auth()->user()->hasUnitAccess((int) $this->unitId), 403);
+        $this->newStaffName = '';
+        $this->newStaffSalary = '';
+        $this->resetErrorBag();
+        $this->addStaffOpen = true;
+    }
+
+    public function saveNewStaff(): void
+    {
+        $this->authorize('payroll.run');
+        abort_unless(auth()->user()->hasUnitAccess((int) $this->unitId), 403);
+        $this->newStaffName = trim($this->newStaffName);
+        $this->validate(['newStaffName' => 'required|string|max:120', 'newStaffSalary' => 'nullable|numeric|decimal:0,2|min:0|max:999999999', 'month' => 'required|date_format:Y-m']);
+        DB::transaction(function () {
+            $unit = BusinessUnit::active()->whereKey($this->unitId)->lockForUpdate()->firstOrFail();
+            $normalized = mb_strtolower($this->newStaffName);
+            if (StaffMember::where('business_unit_id', $unit->id)->where('normalized_name', $normalized)->exists() || User::whereHas('businessUnits', fn ($q) => $q->where('business_units.id', $unit->id))->whereRaw('LOWER(name) = ?', [$normalized])->exists()) {
+                throw ValidationException::withMessages(['newStaffName' => 'This staff member already exists in this unit. Use their salary row below.']);
+            }
+            $member = StaffMember::create(['business_unit_id' => $unit->id, 'name' => $this->newStaffName, 'normalized_name' => $normalized, 'is_active' => true]);
+            if ($this->newStaffSalary !== '') {
+                app(SalaryService::class)->configure($unit->id, 'member:'.$member->id, $this->month, $this->newStaffSalary, auth()->user());
+            }
+            AuditLogger::record('staff_member.created', $member, [], ['name' => $member->name], 'Added from Staff salary', $unit->id, auth()->user());
+        });
+        $this->addStaffOpen = false;
+        $this->newStaffName = '';
+        $this->newStaffSalary = '';
+        session()->flash('success', 'Staff added to this salary list. Login is optional and can be enabled later from Staff & access.');
+    }
 
     public function mount(UnitContext $units): void
     {
@@ -76,7 +119,7 @@ class SalaryIndex extends Component
         $this->authorize('payroll.run');
         $this->validate(['month' => ['required', 'date_format:Y-m']]);
         abort_unless(auth()->user()->hasUnitAccess((int) $this->unitId), 403);
-        $users = User::with('staffProfile')->where('is_active', true)->whereHas('businessUnits', fn ($q) => $q->where('business_units.id', $this->unitId))->get();
+        $users = User::whereNotIn('id', StaffMember::where('business_unit_id', $this->unitId)->whereNotNull('user_id')->select('user_id'))->with('staffProfile')->where('is_active', true)->whereHas('businessUnits', fn ($q) => $q->where('business_units.id', $this->unitId))->get();
         $members = StaffMember::where('business_unit_id', $this->unitId)->where('is_active', true)->get();
         $records = SalaryMonth::with('expenses')->where('business_unit_id', $this->unitId)->where('salary_month', $this->month)->get()->keyBy('recipient_key');
         $rows = [];

@@ -15,12 +15,12 @@
 <body class="h-full font-sans antialiased">
 <div class="min-h-full">
     <header class="bg-slate-900 text-white">
-        <div class="mx-auto flex h-16 max-w-[1700px] items-center gap-4 px-4">
+        <div class="mx-auto flex min-h-16 max-w-[1700px] flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
             <a href="{{ route('pos.index') }}" class="flex items-center gap-2">
                 <x-erp.shop-mark />
                 <span class="hidden sm:block">
                     <span class="block text-sm font-semibold tracking-wide">{{ $companyName }}</span>
-                    <span class="block text-[10px] uppercase tracking-widest text-slate-400">Mobile Shop POS</span>
+                    <span class="block text-[10px] uppercase tracking-widest text-slate-400">{{ config('erp.product.name','gi_gadget') }} · POS</span>
                 </span>
             </a>
 
@@ -31,12 +31,7 @@
             </div>
 
             <div class="ml-auto flex items-center gap-2">
-                <a href="{{ route('dashboard') }}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">Back office</a>
-                @can('payroll.run')<a href="{{ route('staff.salary') }}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200">Staff salary</a>@endcan
-                @can('invoice.view')
-                    <a href="{{ route('payment-reminders') }}" class="rounded-lg border border-amber-600 px-3 py-1.5 text-xs font-semibold text-amber-200">Reminders</a>
-                    <a href="{{ route('sales.index') }}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">Invoices</a>
-                @endcan
+                <a href="{{ route('dashboard') }}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">Home</a>
                 <span class="hidden text-right text-[11px] leading-tight text-slate-400 sm:block">
                     <span class="block text-sm font-semibold text-white" data-clock>{{ \App\Support\BusinessClock::now()->format('H:i') }}</span>
                     {{ \App\Support\BusinessClock::now()->format('D, d M Y') }}

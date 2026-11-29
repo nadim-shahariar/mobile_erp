@@ -8,7 +8,7 @@
     @endunless
 
     <div class="mb-4 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:w-fit">
-        @foreach (['phone' => 'Phone / IMEI', 'product' => 'Product / accessory'] as $value => $label)
+        @foreach (['phone' => 'Phone / iPad', 'product' => 'Accessories'] as $value => $label)
             <button type="button" wire:click="$set('mode', '{{ $value }}')" class="rounded-lg px-4 py-2 text-sm font-semibold {{ $mode === $value ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50' }}">{{ $label }}</button>
         @endforeach
     </div>
@@ -28,12 +28,14 @@
         $fields = $isProduct ? [
             'productSku' => ['SKU / barcode', 'text', 'accessory-options'],
             'productName' => ['Product name', 'text'],
+            'productCategory'=>['Accessory category','text','accessory-category-options'],
             'productSupplier' => ['Supplier', 'text', 'supplier-options'],
             'productStock' => ['Quantity', 'number'],
             'productBuyingPrice' => ['Buying price ('.$currency.')', 'decimal'],
             'productSellingPrice' => ['Selling price ('.$currency.')', 'decimal'],
             'unitId' => ['Received at branch', 'unit'],
         ] : [
+            'deviceType'=>['Device category','text','device-category-options'],
             'primaryImei' => ['IMEI 1', 'text'],
             'brandName' => ['Brand', 'text', 'brand-options'],
             'modelName' => ['Model / number', 'text'],
@@ -47,7 +49,7 @@
             'boxKit' => ['Box / kit', 'text'],
             'statusNote' => ['Status reason', 'text'],
             'notes' => ['Notes', 'text'],
-            'category' => ['Category', 'category'],
+            'category' => ['New / pre owned', 'category'],
             'acquisitionCost' => ['Buying price ('.$currency.')', 'decimal'],
             'expectedSellingPrice' => ['Asking sell price ('.$currency.')', 'decimal'],
             'unitId' => ['Received at branch', 'unit'],
@@ -57,6 +59,7 @@
         ];
     @endphp
 
+    <datalist id="accessory-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options('ACCESSORY') as $option)<option value="{{ $option }}">@endforeach</datalist><datalist id="device-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options('PHONE') as $option)<option value="{{ $option }}">@endforeach</datalist>
     <form wire:key="entry-form-{{ $mode }}" wire:submit="saveRows" class="min-w-0 space-y-4">
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" wire:click="addLine" wire:loading.attr="disabled" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white">+ Add line</button>

@@ -49,6 +49,10 @@ class RepairDesk extends Component
 
     public string $returnNotes = '';
 
+    public string $returnUnitId = '';
+
+    public bool $returnOnly = false;
+
     public function mount(string $unitId): void
     {
         $this->unitId = $unitId;
@@ -89,15 +93,45 @@ class RepairDesk extends Component
         session()->flash('repairSuccess', 'Phone sent to repair and removed from available stock.');
     }
 
+    #[On('quick-tools-closed')]
+    public function refreshCounts(): void {}
+
+    #[On('open-pos-repairs')]
+    public function openCurrentRepairs(): void
+    {
+        $this->openRepairs((int) $this->unitId);
+    }
+
     public function openRepairs(int $unitId): void
     {
         $this->authorize('inventory.view');
         $this->checkUnit($unitId);
+        $this->returnOnly = false;
         $this->listUnitId = $unitId;
         $this->returnId = null;
         $this->scan = '';
         $this->search = '';
         $this->resetErrorBag();
+    }
+
+    public function closeList(): void
+    {
+        $this->listUnitId = null;
+        $this->returnId = null;
+        $this->resetErrorBag();
+    }
+
+    #[On('open-repair-return')]
+    public function openScannedReturn(int $phoneId): void
+    {
+        $this->authorize('repair.receive');
+        $repair = PhoneRepair::where('serialized_unit_id', $phoneId)->where('status', 'OUT')->whereIn('business_unit_id', auth()->user()->accessibleUnitIds())->firstOrFail();
+        $this->openRepairs($repair->business_unit_id);
+        $this->chooseReturn($repair->id);
+        $this->returnOnly = true;
+        if (auth()->user()->can('stock.transfer.create') && auth()->user()->can('stock.transfer.approve')) {
+            $this->returnUnitId = $this->unitId;
+        }
     }
 
     public function chooseReturn(int $id): void
@@ -106,6 +140,7 @@ class RepairDesk extends Component
         $this->checkUnit((int) $this->listUnitId);
         PhoneRepair::where('business_unit_id', $this->listUnitId)->where('status', 'OUT')->findOrFail($id);
         $this->returnId = $id;
+        $this->returnUnitId = (string) $this->listUnitId;
         $this->cost = '0';
         $this->method = 'CASH';
         $this->returnNotes = '';
@@ -129,18 +164,21 @@ class RepairDesk extends Component
 
     public function receivePhone(): void
     {
-        $this->validate(['cost' => 'required|numeric|decimal:0,2|min:0|max:999999999', 'method' => ['required', Rule::enum(PaymentMethod::class)], 'returnNotes' => 'nullable|string|max:2000']);
+        $this->validate(['cost' => 'required|numeric|decimal:0,2|min:0|max:999999999', 'method' => ['required', Rule::enum(PaymentMethod::class)], 'returnNotes' => 'nullable|string|max:2000', 'returnUnitId' => ['required', 'integer', Rule::in(auth()->user()->accessibleUnitIds())]]);
         $repair = PhoneRepair::findOrFail($this->returnId);
         $this->checkUnit($repair->business_unit_id);
         abort_unless($repair->business_unit_id === $this->listUnitId, 403);
         try {
-            app(PhoneRepairService::class)->receive($repair->id, $this->cost, $this->method, auth()->user(), $this->returnNotes);
+            app(PhoneRepairService::class)->receive($repair->id, $this->cost, $this->method, auth()->user(), $this->returnNotes, (int) $this->returnUnitId);
         } catch (ErpException $e) {
             $this->addError('repair', $e->getMessage());
 
             return;
         }
         $this->returnId = null;
+        if ($this->returnOnly) {
+            $this->listUnitId = null;
+        }
         $this->dispatch('unit-phone-moved', phoneId: $repair->serialized_unit_id);
         session()->flash('repairSuccess', 'Phone returned to stock. Repair payment added to this phone’s cost.');
     }
@@ -159,6 +197,6 @@ class RepairDesk extends Component
             $repairs = $query->oldest('sent_at')->get();
         }
 
-        return view('livewire.pos.repair-desk', ['stockSummary' => app(PosStockSummary::class)->forUnit(auth()->user(), (int) $this->unitId), 'sourceUnit' => BusinessUnit::find($this->unitId), 'listUnit' => $this->listUnitId ? BusinessUnit::find($this->listUnitId) : null, 'repairs' => $repairs, 'sendingPhone' => $this->sendOpen ? SerializedUnit::find($this->phoneId) : null, 'returnRepair' => $this->returnId ? PhoneRepair::with('phone.variant.product.brand')->where('business_unit_id',$this->listUnitId)->find($this->returnId) : null]);
+        return view('livewire.pos.repair-desk', ['returnUnits' => BusinessUnit::active()->whereIn('id', auth()->user()->accessibleUnitIds())->when(! (auth()->user()->can('stock.transfer.create') && auth()->user()->can('stock.transfer.approve')), fn ($q) => $q->where('id', $this->listUnitId))->ordered()->get(), 'stockSummary' => app(PosStockSummary::class)->forUnit(auth()->user(), (int) $this->unitId), 'sourceUnit' => BusinessUnit::find($this->unitId), 'listUnit' => $this->listUnitId ? BusinessUnit::find($this->listUnitId) : null, 'repairs' => $repairs, 'sendingPhone' => $this->sendOpen ? SerializedUnit::find($this->phoneId) : null, 'returnRepair' => $this->returnId ? PhoneRepair::with('phone.variant.product.brand')->where('business_unit_id', $this->listUnitId)->find($this->returnId) : null]);
     }
 }

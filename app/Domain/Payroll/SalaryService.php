@@ -33,6 +33,9 @@ final class SalaryService
     public function month(BusinessUnit $unit, User|StaffMember $staff, string $month): SalaryMonth
     {
         Validator::make(['month' => $month], ['month' => ['required', 'date_format:Y-m']])->validate();
+        if ($staff instanceof User) {
+            $staff = StaffMember::where('business_unit_id', $unit->id)->where('user_id', $staff->id)->first() ?? $staff;
+        }
         $isUser = $staff instanceof User;
         abort_unless($isUser ? $staff->hasUnitAccess($unit->id) : $staff->business_unit_id === $unit->id, 403);
         $key = ($isUser ? 'user:' : 'member:').$staff->id;
@@ -92,6 +95,7 @@ final class SalaryService
             if ($record->finalized_at) {
                 throw ValidationException::withMessages(['salary' => 'This month is finalized. Its salary cannot be changed.']);
             }
+            $key = $record->recipient_key;
             $before = $record->salary_amount;
             $record->update(['salary_amount' => Money::of($amount)->amount]);
             StaffSalaryRate::updateOrCreate(['business_unit_id' => $unitId, 'recipient_key' => $key, 'effective_month' => $month], ['monthly_salary' => Money::of($amount)->amount]);

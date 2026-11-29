@@ -1,10 +1,15 @@
-<div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+<div>
+    @unless($embedded)
     <button type="button" wire:click="$toggle('open')" class="text-sm font-semibold text-indigo-700">Transfer / shop delivery / IMEI due clearance</button>
+    @endunless
     @if (session('handoffSuccess'))<p role="status" class="mt-2 rounded-lg bg-green-50 p-2 text-sm text-green-800">{{ session('handoffSuccess') }}</p>@endif
     @if($lastTransferId)<a href="{{ route('transfers.memo',$lastTransferId) }}" target="_blank" rel="noopener" class="mt-2 inline-block text-sm font-semibold text-indigo-700 underline">Print transfer cash memo</a>@endif
     @if ($open)
-        <div class="mt-3 space-y-3">
+        <div @class(['space-y-3', 'fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 p-3 sm:p-10' => $embedded, 'mt-3' => !$embedded])><section class="mx-auto max-w-3xl space-y-3 rounded-xl bg-white p-4">
+            @if($embedded)<div class="flex justify-between"><h2 class="font-semibold">Phone actions</h2><button wire:click="$set('open',false)" class="rounded border px-3 py-1">Close</button></div>@endif
+            @unless($embedded)
             <form wire:submit="lookup" class="flex gap-2"><input wire:model="imei" maxlength="32" placeholder="Scan IMEI to transfer, return, sell or clear due" aria-label="Transfer / collection IMEI" class="min-w-0 flex-1 rounded-lg border-slate-300 text-sm"><button type="submit" class="rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white">Find</button></form>
+            @endunless
             @if ($errors->any())<div class="text-xs text-rose-700">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
             @if ($match)
                 <p class="text-sm font-semibold">{{ $match->displayName() }} · {{ $match->current_custody->label() }}</p>
@@ -27,6 +32,6 @@
             @endif
             @if ($pending->isNotEmpty())<details><summary class="cursor-pointer text-xs font-semibold">Phones currently with shops / persons ({{ $pending->count() }})</summary>@foreach ($pending as $out)<button type="button" wire:click="selectPhone({{ $out->serialized_unit_id }})" class="mt-1 block text-left text-xs text-indigo-700">{{ $out->phone?->primary_imei }} · {{ $out->customer->name }} · {{ $out->reference_no }} · {{ $currency }}{{ $out->agreed_price }} / deposit {{ $currency }}{{ $out->deposit_amount }}</button>@endforeach</details>@endif
             <datalist id="handoff-names">@foreach ($customers as $customer)<option value="{{ $customer->name }}">{{ $customer->phone }}</option>@endforeach</datalist>
-        </div>
+        </section></div>
     @endif
 </div>

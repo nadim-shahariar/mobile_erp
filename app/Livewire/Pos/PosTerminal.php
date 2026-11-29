@@ -22,6 +22,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Sale;
 use App\Models\SerializedUnit;
+use App\Models\Setting;
 use App\Support\AuditLogger;
 use App\Support\BusinessClock;
 use App\Support\Money;
@@ -41,6 +42,135 @@ class PosTerminal extends Component
     public string $unitId = '';
 
     public ?int $customerId = null;
+
+    #[Locked]
+    public ?int $focusedPhoneId = null;
+
+    public function scanProduct(): void
+    {
+        $this->authorize('pos.sell');
+        $this->resetErrorBag('phoneSearch');
+        $value = trim($this->phoneSearch);
+        if ($value === '') {
+            return;
+        }
+        $phone = app(SerialIdentityService::class)->findByImei($value);
+        if ($phone && auth()->user()->can('view', $phone)) {
+            $this->selectScannedPhone($phone->id);
+
+            return;
+        }
+        $accessory = ProductVariant::where('is_active', true)->where('sku', $value)->whereHas('product', fn ($q) => $q->where('product_type', 'ACCESSORY'))->first();
+        if ($accessory) {
+            $this->addAccessory($accessory->id);
+            $this->phoneSearch = '';
+
+            return;
+        }
+        $this->addError('phoneSearch', 'Choose a matching product below, or check the scanned IMEI / SKU.');
+    }
+
+    public function selectScannedPhone(int $id): void
+    {
+        $phone = SerializedUnit::findOrFail($id);
+        $this->authorize('view', $phone);
+        $this->focusedPhoneId = $phone->id;
+        $this->selectedPhoneIds = [];
+        $this->resetErrorBag('phoneSearch');
+        if ($phone->isSellable() && (int) $phone->current_unit_id === (int) $this->unitId && ! collect($this->lines)->contains(fn ($line) => $line['line_type'] === 'PHONE' && (int) $line['reference_id'] === $phone->id)) {
+            $this->addPhone($phone->id);
+        }
+        $this->phoneSearch = '';
+    }
+
+    public function updatedSelectedPhoneIds(): void
+    {
+        $ids = array_column(array_filter($this->lines, fn ($line) => $line['line_type'] === 'PHONE'), 'reference_id');
+        $first = collect($this->selectedPhoneIds)->first(fn ($id) => in_array((int) $id, $ids, true));
+        if ($first) {
+            $this->focusedPhoneId = (int) $first;
+        }
+    }
+
+    private function actionPhone(): ?SerializedUnit
+    {
+        $phone = $this->focusedPhoneId ? SerializedUnit::with('variant.product.brand', 'currentUnit')->find($this->focusedPhoneId) : null;
+
+        return $phone && auth()->user()->can('view', $phone) ? $phone : null;
+    }
+
+    public function transferCurrentPhone(): void
+    {
+        if ($this->selectedPhoneIds !== []) {
+            $this->openBatchTransfer();
+
+            return;
+        }
+        $phone = $this->actionPhone();
+        if (! $phone) {
+            $this->addError('phoneSearch', 'Scan or select a phone first.');
+
+            return;
+        }
+        $this->openUnitTransfer($phone->id);
+    }
+
+    public function repairCurrentPhone(): void
+    {
+        $phone = $this->actionPhone();
+        $this->authorize('repair.create');
+        if (! $phone || ! $phone->isSellable() || (int) $phone->current_unit_id !== (int) $this->unitId) {
+            $this->addError('phoneSearch', 'Scan an available phone in this unit first.');
+
+            return;
+        }
+        $this->dispatch('open-phone-repair', phoneId: $phone->id);
+    }
+
+    public function returnScannedRepair(): void
+    {
+        $this->authorize('repair.receive');
+        $phone = $this->actionPhone();
+        if (! $phone || $phone->current_custody !== Custody::AtRepairVendor) {
+            $this->addError('phoneSearch', 'Scan a phone that is in repair.');
+
+            return;
+        }
+        $this->dispatch('open-repair-return', phoneId: $phone->id);
+    }
+
+    public function openScannedPhoneActions(): void
+    {
+        $phone = $this->actionPhone();
+        if (! $phone) {
+            $this->addError('phoneSearch', 'Scan or select a phone first.');
+
+            return;
+        }
+        $this->dispatch('open-pos-phone-actions', phoneId: $phone->id);
+    }
+
+    public bool $labelsOpen = false;
+
+    public function openLabels(): void
+    {
+        $this->authorize('inventory.view');
+        $this->labelsOpen = true;
+    }
+
+    private function labelProducts(): array
+    {
+        $items = [];
+        foreach ($this->lines as $line) {
+            $key = $line['line_type'].':'.$line['reference_id'];
+            $items[$key] = ['type' => $line['line_type'] === 'PHONE' ? 'phones' : 'accessories', 'id' => $line['reference_id'], 'name' => $line['description'], 'identifier' => $line['identifier']];
+        }
+        if ($phone = $this->actionPhone()) {
+            $items['PHONE:'.$phone->id] = ['type' => 'phones', 'id' => $phone->id, 'name' => $phone->displayName(), 'identifier' => $phone->primaryIdentifier()];
+        }
+
+        return array_values($items);
+    }
 
     public string $phoneSearch = '';
 
@@ -73,11 +203,82 @@ class PosTerminal extends Component
 
     public string $customerAddress = '';
 
+    #[Locked]
+    public ?string $quickTool = null;
+
+    private function quickTools(): array
+    {
+        $tools = [
+            'lots' => ['Lot orders · receive phones', 'purchase-lots', 'purchase.view'],
+            'accessories' => ['Accessories · stock & history', 'accessories.index', 'inventory.view'],
+            'stock' => ['All stock', 'inventory.index', 'inventory.view'],
+            'new-purchase' => ['Buy / receive stock', 'purchases.create', 'purchase.create'],
+            'customers' => ['Customers · collect due', 'customers.index', 'customer.view'],
+            'suppliers' => ['Suppliers · pay due', 'suppliers.index', 'supplier.view'],
+            'invoices' => ['Sales & invoices', 'sales.index', 'invoice.view'],
+            'transfers' => ['Transfer history · print', 'transfers.index', 'stock.transfer.view'],
+            'history' => ['IMEI history', 'imei.history', 'inventory.view'],
+        ];
+
+        return array_filter($tools, fn ($tool, $key) => auth()->user()->can($tool[2]) && ($key !== 'lots' || Setting::get('features.purchase_lots', true)) && ($key !== 'suppliers' || Setting::get('features.supplier_accounts', true)), ARRAY_FILTER_USE_BOTH);
+    }
+
+    public function openQuickTool(string $tool): void
+    {
+        abort_unless(isset($this->quickTools()[$tool]), 403);
+        app(UnitContext::class)->set(auth()->user(), BusinessUnit::active()->findOrFail((int) $this->unitId));
+        $this->quickTool = $tool;
+    }
+
+    public function closeQuickTool(): void
+    {
+        $this->quickTool = null;
+        $ids = array_column(array_filter($this->lines, fn ($line) => $line['line_type'] === 'PHONE'), 'reference_id');
+        $available = SerializedUnit::whereIn('id', $ids)->where('current_unit_id', $this->unitId)->where('current_custody', Custody::InUnit->value)->where('sellability_status', Sellability::Available->value)->whereHas('activeCycle')->pluck('id')->all();
+        $this->lines = array_values(array_filter($this->lines, fn ($line) => $line['line_type'] !== 'PHONE' || in_array((int) $line['reference_id'], $available, true)));
+        $removed = 0;
+        foreach ($this->lines as $index => &$line) {
+            if ($line['line_type'] !== 'ACCESSORY') {
+                continue;
+            }
+            $balance = AccessoryStockBalance::where('business_unit_id', (int) $this->unitId)->where('product_variant_id', $line['reference_id'])->first();
+            $stock = max(0, (int) ($balance?->qty_on_hand ?? 0) - (int) ($balance?->qty_reserved ?? 0));
+            if ($stock === 0) {
+                unset($this->lines[$index]);
+                $removed++;
+
+                continue;
+            }
+            $line['stock'] = $stock;
+            if ((int) $line['quantity'] > $stock) {
+                $line['quantity'] = $stock;
+                $removed++;
+            }
+        }
+        unset($line);
+        $this->lines = array_values($this->lines);
+        $cartIds = array_column(array_filter($this->lines, fn ($line) => $line['line_type'] === 'PHONE'), 'reference_id');
+        $this->selectedPhoneIds = array_values(array_filter($this->selectedPhoneIds, fn ($id) => in_array((int) $id, $cartIds, true)));
+        if ($this->focusedPhoneId && in_array($this->focusedPhoneId, $ids, true) && ! in_array($this->focusedPhoneId, $available, true)) {
+            $this->focusedPhoneId = null;
+        }
+        if (count($ids) !== count($available) || $removed) {
+            session()->flash('stockRefresh', 'Stock changed while a tool was open. The sale items have been updated; check quantities and payment before posting.');
+        }
+        $this->syncExchangeSettlement();
+        $this->dispatch('quick-tools-closed');
+    }
+
     public bool $stockEntryOpen = false;
 
     public string $stockEntryMode = 'phone';
 
     public int $stockEntryVersion = 0;
+
+    public array $selectedPhoneIds = [];
+
+    #[Locked]
+    public array $transferPhoneIds = [];
 
     public bool $unitTransferOpen = false;
 
@@ -100,25 +301,53 @@ class PosTerminal extends Component
         $phone = SerializedUnit::findOrFail($phoneId);
         abort_unless((int) $phone->current_unit_id === (int) $this->unitId && $phone->isSellable(), 422);
         $this->transferPhoneId = $phoneId;
+        $this->transferPhoneIds = [$phoneId];
         $this->transferDestination = (string) (BusinessUnit::active()->whereIn('id', auth()->user()->accessibleUnitIds())->where('id', '!=', (int) $this->unitId)->ordered()->value('id') ?? '');
         $this->transferKey = (string) Str::uuid();
+        $this->transferNotes = '';
         $this->unitTransferOpen = true;
         $this->resetErrorBag('unitTransfer');
     }
 
+    public function selectAllTransferPhones(): void
+    {
+        $this->selectedPhoneIds = array_values(array_map(fn ($line) => (string) $line['reference_id'], array_filter($this->lines, fn ($line) => $line['line_type'] === 'PHONE')));
+    }
+
+    public function openBatchTransfer(): void
+    {
+        $this->authorize('stock.transfer.create');
+        $this->authorize('stock.transfer.approve');
+        if ($this->selectedPhoneIds === []) {
+            $this->addError('selectedPhoneIds', 'Select at least one phone from the sale items to transfer.');
+
+            return;
+        }
+        $this->validate(['selectedPhoneIds' => 'required|array|min:1|max:500', 'selectedPhoneIds.*' => 'required|integer|distinct']);
+        $cartIds = array_map(fn ($line) => (int) $line['reference_id'], array_filter($this->lines, fn ($line) => $line['line_type'] === 'PHONE'));
+        $ids = array_values(array_unique(array_map('intval', $this->selectedPhoneIds)));
+        abort_unless(array_diff($ids, $cartIds) === [], 422);
+        $this->openUnitTransfer($ids[0]);
+        $this->transferPhoneIds = $ids;
+    }
+
+    public string $transferNotes = '';
+
     public function transferSelectedPhone(): void
     {
-        $this->validate(['transferDestination' => 'required|integer|exists:business_units,id']);
+        $this->validate(['transferDestination' => 'required|integer|exists:business_units,id', 'transferNotes' => 'nullable|string|max:2000']);
         try {
-            $transfer = app(PosUnitTransferService::class)->move((int) $this->unitId, (int) $this->transferDestination, [$this->transferPhoneId], auth()->user(), $this->transferKey, 'Direct transfer from POS');
+            $transfer = app(PosUnitTransferService::class)->move((int) $this->unitId, (int) $this->transferDestination, $this->transferPhoneIds, auth()->user(), $this->transferKey, $this->transferNotes ?: 'Direct transfer from POS');
         } catch (ErpException $e) {
             $this->addError('unitTransfer', $e->getMessage());
 
             return;
         }
+        $this->focusedPhoneId = null;
+        $this->selectedPhoneIds = [];
         $this->lastUnitTransferId = $transfer->id;
         $this->unitTransferOpen = false;
-        $this->lines = array_values(array_filter($this->lines, fn ($line) => ! ($line['line_type'] === 'PHONE' && (int) $line['reference_id'] === $this->transferPhoneId)));
+        $this->lines = array_values(array_filter($this->lines, fn ($line) => ! ($line['line_type'] === 'PHONE' && in_array((int) $line['reference_id'], $this->transferPhoneIds, true))));
         $this->syncExchangeSettlement();
         session()->flash('success', 'Phone transferred to '.$transfer->toUnit->name.'. Transfer memo is ready to print.');
     }
@@ -126,6 +355,9 @@ class PosTerminal extends Component
     #[On('unit-phone-moved')]
     public function removeTransferredPhone(int $phoneId): void
     {
+        if ($this->focusedPhoneId === $phoneId) {
+            $this->focusedPhoneId = null;
+        }
         $phone = SerializedUnit::find($phoneId);
         if (! $phone || (int) $phone->current_unit_id !== (int) $this->unitId) {
             $this->lines = array_values(array_filter($this->lines, fn ($line) => ! ($line['line_type'] === 'PHONE' && (int) $line['reference_id'] === $phoneId)));
@@ -325,7 +557,10 @@ class PosTerminal extends Component
 
         $this->unitTransferOpen = false;
         $this->transferPhoneId = null;
+        $this->transferPhoneIds = [];
+        $this->selectedPhoneIds = [];
         $this->lastUnitTransferId = null;
+        $this->focusedPhoneId = null;
         $this->stockEntryOpen = false;
         $this->lines = [];
         $this->phoneSearch = '';
@@ -382,6 +617,7 @@ class PosTerminal extends Component
             return;
         }
 
+        $this->focusedPhoneId = $serialized->id;
         $this->lines[] = [
             'line_type' => 'PHONE',
             'reference_id' => $serialized->getKey(),
@@ -439,6 +675,7 @@ class PosTerminal extends Component
                 }
 
                 $this->lines[$index]['quantity'] = (int) $line['quantity'] + 1;
+                $this->phoneSearch = '';
                 $this->accessorySearch = '';
 
                 return;
@@ -462,6 +699,7 @@ class PosTerminal extends Component
             'discount' => '0',
         ];
 
+        $this->phoneSearch = '';
         $this->accessorySearch = '';
         $this->resetErrorBag('accessorySearch');
     }
@@ -470,6 +708,8 @@ class PosTerminal extends Component
     {
         unset($this->lines[$index]);
         $this->lines = array_values($this->lines);
+        $cartIds = array_map(fn ($line) => (int) $line['reference_id'], array_filter($this->lines, fn ($line) => $line['line_type'] === 'PHONE'));
+        $this->selectedPhoneIds = array_values(array_filter($this->selectedPhoneIds, fn ($id) => in_array((int) $id, $cartIds, true)));
     }
 
     public function addPayment(): void
@@ -751,8 +991,8 @@ class PosTerminal extends Component
 
         $accessoryResults = collect();
 
-        if ($unit !== null && mb_strlen(trim($this->accessorySearch)) >= 1) {
-            $term = '%'.trim($this->accessorySearch).'%';
+        if ($unit !== null && mb_strlen(trim($this->phoneSearch ?: $this->accessorySearch)) >= 1) {
+            $term = '%'.trim($this->phoneSearch ?: $this->accessorySearch).'%';
 
             $accessoryResults = AccessoryStockBalance::query()
                 ->with(['variant.product.brand'])
@@ -798,7 +1038,18 @@ class PosTerminal extends Component
 
         $activeExactMethod = count($this->payments) === 1 && ! $totals['due']->isPositive() && $totals['paid']->equals($totals['total']) ? ($this->payments[0]['method'] ?? null) : null;
 
+        $searchIdentity = trim($this->phoneSearch) !== '' ? app(SerialIdentityService::class)->findByImei($this->phoneSearch) : null;
+        if ($searchIdentity && ! auth()->user()->can('view', $searchIdentity)) {
+            $searchIdentity = null;
+        }
+
         return view('livewire.pos.terminal', [
+            'labelProducts' => $this->labelProducts(),
+            'actionPhone' => $this->actionPhone(),
+            'searchIdentity' => $searchIdentity,
+            'quickTools' => $this->quickTools(),
+            'quickToolInfo' => $this->quickTool ? ($this->quickTools()[$this->quickTool] ?? null) : null,
+            'transferPhones' => SerializedUnit::with('variant.product.brand')->whereIn('id', $this->transferPhoneIds)->get(),
             'activeExactMethod' => $activeExactMethod,
             'exchangePaid' => $exchangePaid,
             'exchangeRemaining' => $exchangeRequired->sub($exchangePaid),

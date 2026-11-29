@@ -8,6 +8,7 @@ use App\Domain\Inventory\InventoryGridQuery;
 use App\Domain\Inventory\SerialIdentityService;
 use App\Domain\Inventory\UnitAccessoryService;
 use App\Domain\Inventory\UnitDetailsService;
+use App\Domain\Transfers\PosUnitTransferService;
 use App\Enums\Custody;
 use App\Enums\Sellability;
 use App\Exceptions\ErpException;
@@ -15,9 +16,12 @@ use App\Models\Brand;
 use App\Models\BusinessUnit;
 use App\Models\SerializedUnit;
 use App\Models\Setting;
+use App\Models\StockTransfer;
 use App\Support\UnitContext;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -68,6 +72,59 @@ class InventoryGrid extends Component
 
     /** @var array<string, mixed> */
     public array $extrasForm = [];
+
+    #[Locked]
+    public ?int $transferPhoneId = null;
+
+    #[Locked]
+    public string $transferKey = '';
+
+    #[Locked]
+    public ?int $lastTransferId = null;
+
+    public string $transferDestination = '';
+
+    public string $transferNotes = '';
+
+    public function openTransfer(int $phoneId): void
+    {
+        $this->authorize('stock.transfer.create');
+        $this->authorize('stock.transfer.approve');
+        $phone = SerializedUnit::findOrFail($phoneId);
+        $this->authorize('view', $phone);
+        abort_unless($phone->isSellable(), 422);
+        $this->transferPhoneId = $phoneId;
+        $this->transferNotes = '';
+        $this->transferDestination = '';
+        $this->transferKey = (string) Str::uuid();
+        $this->resetErrorBag();
+    }
+
+    public function closeTransfer(): void
+    {
+        $this->transferPhoneId = null;
+        $this->transferNotes = '';
+        $this->resetErrorBag();
+    }
+
+    public function confirmTransfer(): void
+    {
+        $this->validate(['transferDestination' => 'required|integer|exists:business_units,id', 'transferNotes' => 'nullable|string|max:1000']);
+        $phone = SerializedUnit::findOrFail($this->transferPhoneId);
+        $this->authorize('view', $phone);
+        try {
+            $old = StockTransfer::where('idempotency_key', $this->transferKey)->first();
+            $from = (int) ($old?->from_unit_id ?? $phone->current_unit_id);
+            $transfer = app(PosUnitTransferService::class)->move($from, (int) $this->transferDestination, [$phone->id], auth()->user(), $this->transferKey, $this->transferNotes);
+        } catch (ErpException $e) {
+            $this->addError('transfer', $e->getMessage());
+
+            return;
+        }
+        $this->lastTransferId = $transfer->id;
+        $this->transferPhoneId = null;
+        session()->flash('success', 'Phone transferred. Stock and IMEI history updated.');
+    }
 
     public function mount(): void
     {
@@ -278,6 +335,7 @@ class InventoryGrid extends Component
         ])->paginate($this->perPage);
 
         return view('livewire.inventory.grid', [
+            'transferPhone' => $this->transferPhoneId ? SerializedUnit::with('currentUnit', 'variant.product.brand')->find($this->transferPhoneId) : null,
             'units' => $units,
             'brands' => Brand::query()->orderBy('name')->get(),
             'businessUnits' => BusinessUnit::query()->whereIn('id', $user->accessibleUnitIds())->ordered()->get(),

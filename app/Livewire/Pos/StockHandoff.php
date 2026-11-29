@@ -18,6 +18,7 @@ use App\Models\SerializedUnit;
 use App\Support\BusinessClock;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class StockHandoff extends Component
@@ -27,6 +28,9 @@ class StockHandoff extends Component
 
     #[Locked]
     public ?int $lastTransferId = null;
+
+    #[Locked]
+    public bool $embedded = false;
 
     public bool $open = false;
 
@@ -59,11 +63,30 @@ class StockHandoff extends Component
     #[Locked]
     public string $requestKey = '';
 
-    public function mount(string $unitId): void
+    public function mount(string $unitId, bool $embedded = false): void
     {
         $this->unitId = $unitId;
+        $this->embedded = $embedded;
         $this->requestKey = (string) Str::uuid();
         $this->dueDate = BusinessClock::today()->addMonthNoOverflow()->toDateString();
+    }
+
+    #[On('open-pos-transfer')]
+    public function openTransferTool(): void
+    {
+        $this->authorize('stock.transfer.create');
+        $this->open = true;
+        $this->destination = 'UNIT';
+    }
+
+    #[On('open-pos-phone-actions')]
+    public function openPhoneActions(int $phoneId): void
+    {
+        $phone = SerializedUnit::findOrFail($phoneId);
+        $this->authorize('view', $phone);
+        $this->imei = $phone->primaryIdentifier() ?? '';
+        $this->lookup();
+        $this->open = true;
     }
 
     public function lookup(): void

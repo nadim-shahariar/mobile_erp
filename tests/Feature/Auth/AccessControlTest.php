@@ -80,7 +80,7 @@ class AccessControlTest extends TestCase
     {
         $owner = $this->staff('owner', [$this->unitOne->id]);
 
-        $this->actingAs($owner)->get(route('settings.index'))->assertOk()->assertSee('Business identity');
+        $this->actingAs($owner)->get(route('settings.index'))->assertOk()->assertSee('Shop / renter identity');
     }
 
     public function test_cashier_cannot_sell_or_view_cost_permissions_via_api_surface(): void

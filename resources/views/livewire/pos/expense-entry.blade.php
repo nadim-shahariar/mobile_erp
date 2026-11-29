@@ -1,9 +1,10 @@
 <div>
-    <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+    <div @class(['rounded-xl border border-slate-200 bg-white p-3 shadow-sm' => !$compact])>
+        @unless($compact)<div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold text-slate-800">Expenses</h2>
             <button type="button" wire:click="open" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">+ Expense</button>
         </div>
+        @endunless
         @if (session('expenseSuccess'))<p wire:key="expense-success-{{ $requestKey }}" x-data="{ visible: true }" x-show="visible" x-init="setTimeout(() => visible = false, 5000)" role="status" class="mt-2 rounded-lg bg-green-50 p-2 text-sm text-green-800">{{ session('expenseSuccess') }}</p>@endif
         @if ($recentExpenses->isNotEmpty())
             <button type="button" wire:click="$toggle('historyOpen')" aria-expanded="{{ $historyOpen ? 'true' : 'false' }}" class="mt-2 text-xs font-semibold text-slate-500">{{ $historyOpen ? 'Hide recent expenses' : 'View recent expenses' }}</button>
