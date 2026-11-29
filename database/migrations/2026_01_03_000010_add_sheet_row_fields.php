@@ -45,7 +45,7 @@ return new class extends Migration
             $table->string('note', 255)->nullable();
             $table->timestamps();
 
-            $table->index(['serialized_unit_id', 'accessory_type']);
+            $table->index(['serialized_unit_id', 'accessory_type'], 'sua_unit_type_idx');
         });
     }
 

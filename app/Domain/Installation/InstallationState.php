@@ -79,7 +79,7 @@ class InstallationState
 
     public function requirements(): array
     {
-        $items = ['PHP 8.2+' => version_compare(PHP_VERSION, '8.2', '>='), 'PDO SQLite or MySQL' => extension_loaded('pdo_sqlite') || extension_loaded('pdo_mysql'), '.env writable' => is_file(config('installation.env_path')) ? is_writable(config('installation.env_path')) : is_writable(dirname(config('installation.env_path'))), 'Storage writable' => is_writable(storage_path()), 'Installation folder writable' => is_dir(config('installation.state_path')) && is_writable(config('installation.state_path')), 'Bootstrap cache writable' => is_writable(base_path('bootstrap/cache')), 'Frontend assets built' => is_file(public_path('build/manifest.json'))];
+        $items = ['PHP 8.2+' => version_compare(PHP_VERSION, '8.2', '>='), 'PDO SQLite or MySQL' => extension_loaded('pdo_sqlite') || extension_loaded('pdo_mysql'), '.env writable' => is_file(config('installation.env_path')) ? is_writable(config('installation.env_path')) : is_writable(dirname(config('installation.env_path'))), '.env folder writable' => is_writable(dirname(config('installation.env_path'))), 'Storage writable' => is_writable(storage_path()), 'Installation folder writable' => is_dir(config('installation.state_path')) && is_writable(config('installation.state_path')), 'Bootstrap cache writable' => is_writable(base_path('bootstrap/cache')), 'Frontend assets built' => is_file(public_path('build/manifest.json'))];
         foreach (['bcmath', 'mbstring', 'openssl', 'fileinfo', 'intl', 'gd', 'zip'] as $extension) {
             $items['PHP '.$extension] = extension_loaded($extension);
         }

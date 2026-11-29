@@ -8,6 +8,7 @@ use App\Domain\Installation\ShopInstaller;
 use App\Models\Setting;
 use App\Models\User;
 use Dotenv\Dotenv;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -162,12 +163,38 @@ class ShopInstallationTest extends TestCase
         $this->assertSame(str_repeat('a', 32), Dotenv::parse(file_get_contents(config('installation.env_path')))['APP_KEY']);
     }
 
+    public function test_accessory_migration_resumes_after_mysql_left_the_balance_table_without_indexes(): void
+    {
+        touch($this->workspace.'/database/partial.sqlite');
+        config(['database.connections.gi_probe' => array_replace(config('database.connections.sqlite'), ['database' => $this->workspace.'/database/partial.sqlite', 'url' => null])]);
+        $original = DB::getDefaultConnection();
+        DB::setDefaultConnection('gi_probe');
+        try {
+            $schema = DB::getSchemaBuilder();
+            $schema->create('accessory_stock_balances', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('business_unit_id');
+                $table->unsignedBigInteger('product_variant_id');
+                $table->integer('qty_on_hand');
+            });
+            DB::table('accessory_stock_balances')->insert(['business_unit_id' => 1, 'product_variant_id' => 2, 'qty_on_hand' => 7]);
+            $migration = require database_path('migrations/2026_01_02_000050_create_accessory_stock_tables.php');
+            $migration->up();
+            $this->assertTrue($schema->hasIndex('accessory_stock_balances', ['business_unit_id', 'product_variant_id'], 'unique'));
+            $this->assertTrue($schema->hasIndex('accessory_stock_balances', ['product_variant_id', 'business_unit_id']));
+            $this->assertTrue($schema->hasTable('accessory_stock_movements'));
+            $this->assertSame(7, DB::table('accessory_stock_balances')->value('qty_on_hand'));
+        } finally {
+            DB::setDefaultConnection($original);
+        }
+    }
+
     public function test_failed_env_write_can_resume_without_creating_another_owner(): void
     {
         Storage::fake('public');
         $this->steps();
         $this->mock(EnvironmentWriter::class)->shouldReceive('write')->once()->andThrow(new \RuntimeException('disk full'));
-        $this->post(route('install.finish'))->assertSessionHasErrors('installation');
+        $this->post(route('install.finish'))->assertSessionHasErrors('installation', null, 'default')->assertSessionHas('errors', fn ($errors) => str_contains($errors->first('installation'), 'saving .env'));
         $this->assertFalse(is_file(app(InstallationState::class)->path('installed.lock')));
         $this->assertSame(1, DB::connection('gi_setup')->table('users')->count());
         $original = DB::getDefaultConnection();

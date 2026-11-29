@@ -10,19 +10,27 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('accessory_stock_balances', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('business_unit_id')->constrained()->restrictOnDelete();
-            $table->foreignId('product_variant_id')->constrained()->restrictOnDelete();
-            $table->integer('qty_on_hand')->default(0);
-            $table->integer('qty_reserved')->default(0);
-            $table->decimal('average_cost', 18, 4)->default(0);
-            $table->unsignedBigInteger('version')->default(0);
-            $table->timestamps();
+        // MySQL keeps the table when a later index statement fails. Resume safely.
+        if (! Schema::hasTable('accessory_stock_balances')) {
+            Schema::create('accessory_stock_balances', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('business_unit_id')->constrained()->restrictOnDelete();
+                $table->foreignId('product_variant_id')->constrained()->restrictOnDelete();
+                $table->integer('qty_on_hand')->default(0);
+                $table->integer('qty_reserved')->default(0);
+                $table->decimal('average_cost', 18, 4)->default(0);
+                $table->unsignedBigInteger('version')->default(0);
+                $table->timestamps();
 
-            $table->unique(['business_unit_id', 'product_variant_id']);
-            $table->index(['product_variant_id', 'business_unit_id']);
-        });
+            });
+        }
+
+        if (! Schema::hasIndex('accessory_stock_balances', ['business_unit_id', 'product_variant_id'], 'unique')) {
+            Schema::table('accessory_stock_balances', fn (Blueprint $table) => $table->unique(['business_unit_id', 'product_variant_id'], 'asb_unit_variant_unique'));
+        }
+        if (! Schema::hasIndex('accessory_stock_balances', ['product_variant_id', 'business_unit_id'])) {
+            Schema::table('accessory_stock_balances', fn (Blueprint $table) => $table->index(['product_variant_id', 'business_unit_id'], 'asb_variant_unit_idx'));
+        }
 
         Schema::create('accessory_stock_movements', function (Blueprint $table) {
             $table->id();
