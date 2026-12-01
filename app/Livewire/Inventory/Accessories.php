@@ -3,6 +3,7 @@
 namespace App\Livewire\Inventory;
 
 use App\Domain\Catalog\ProductCategories;
+use App\Domain\Inventory\AccessoryDeletionService;
 use App\Domain\Inventory\AccessoryStockService;
 use App\Enums\AccessoryMovementReason;
 use App\Exceptions\ErpException;
@@ -195,6 +196,23 @@ class Accessories extends Component
         $this->historyId = $id;
     }
 
+    public function deleteAccessory(int $id, AccessoryDeletionService $deletion): void
+    {
+        $this->authorize('catalog.manage');
+
+        try {
+            $deletion->delete($id, auth()->user());
+        } catch (ErpException $exception) {
+            $this->addError('delete', $exception->getMessage());
+
+            return;
+        }
+
+        $this->variantId = null;
+        $this->historyId = null;
+        session()->flash('success', 'Accessory removed from active stock. Its purchase/sale history and old records were kept.');
+    }
+
     public function save(): void
     {
         if ($this->editUnitId !== $this->unit()) {
@@ -245,7 +263,7 @@ class Accessories extends Component
     public function render()
     {
         $unit = $this->unit();
-        $variants = ProductVariant::with('product.brand')->with(['stockBalances' => fn ($q) => $q->where('business_unit_id', $unit)])->whereHas('product', fn ($q) => $q->where('product_type', 'ACCESSORY'))->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $q->where('sku', 'like', '%'.$this->search.'%')->orWhereHas('product', fn ($q) => $q->where('name', 'like', '%'.$this->search.'%'))))->when($this->categoryFilter !== '', fn ($q) => $q->whereHas('product.category', fn ($q) => $q->where('name', $this->categoryFilter)))->orderBy('id', 'desc')->paginate(25);
+        $variants = ProductVariant::with('product.brand')->with(['stockBalances' => fn ($q) => $q->where('business_unit_id', $unit)])->where('is_active', true)->whereHas('product', fn ($q) => $q->where('product_type', 'ACCESSORY')->where('is_active', true))->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $q->where('sku', 'like', '%'.$this->search.'%')->orWhereHas('product', fn ($q) => $q->where('name', 'like', '%'.$this->search.'%'))))->when($this->categoryFilter !== '', fn ($q) => $q->whereHas('product.category', fn ($q) => $q->where('name', $this->categoryFilter)))->orderBy('id', 'desc')->paginate(25);
 
         $totals = AccessoryStockBalance::where('business_unit_id', $unit)->selectRaw('COALESCE(SUM(qty_on_hand),0) as on_hand, COALESCE(SUM(qty_reserved),0) as reserved, COALESCE(SUM(qty_on_hand * average_cost),0) as value')->first();
 

@@ -26,6 +26,7 @@ use App\Livewire\Purchases\PurchaseIndex;
 use App\Livewire\Purchases\PurchaseLots;
 use App\Livewire\Purchases\PurchaseShow;
 use App\Livewire\Reports\ProductLedger;
+use App\Livewire\Reports\ReportIndex;
 use App\Livewire\Sales\SalesIndex;
 use App\Livewire\Settings\SettingsPage;
 use App\Livewire\Staff\StaffIndex;
@@ -65,6 +66,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/invoices/{sale}', [InvoiceController::class, 'show'])->middleware('can:view,sale')->name('invoices.show');
     Route::get('/customers', CustomerIndex::class)->middleware('can:viewAny,App\Models\Customer')->name('customers.index');
 
+    Route::get('/reports', ReportIndex::class)->middleware('can:reports.sales')->name('reports.index');
     Route::get('/product-sheet', ProductLedger::class)->middleware(['can:reports.cost_profit', 'can:inventory.cost.view'])->name('product-sheet');
     Route::get('/accessories', Accessories::class)->middleware('can:inventory.view')->name('accessories.index');
     Route::get('/product-labels', ProductLabelController::class)->middleware('can:inventory.view')->name('product-labels');

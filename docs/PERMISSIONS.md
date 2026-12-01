@@ -73,7 +73,7 @@ Implemented permissions are used by Phase 0/1 endpoints. Permissions marked *res
 | `supplier.view` | ✓ | supplier list |
 | `supplier.manage` | ✓ | create/edit supplier |
 | `catalog.view` | ✓ | products + variants |
-| `catalog.manage` | ✓ | create/edit product/variant, delete unused product |
+| `catalog.manage` | ✓ | create/edit product/variant, delete/archive accessory stock |
 | `stock.transfer.view` | ✓ | transfer list/detail |
 | `stock.transfer.create` | ✓ | request transfer |
 | `stock.transfer.approve` | ✓ | dispatch/receive transfers |

@@ -36,7 +36,7 @@ The following invariants drive every design decision:
 | Local DB | SQLite (default) | zero-setup developer experience |
 | Production DB | MySQL 8+ / MariaDB 10.6+ | row locks, `DECIMAL`, composite indexes |
 | Timezone | storage UTC, business `Asia/Dhaka` (configurable) | via `BusinessClock` |
-| Tests | PHPUnit 11 (Laravel test runner) | 271 tests, SQLite `:memory:` |
+| Tests | PHPUnit 11 (Laravel test runner) | 275 tests, SQLite `:memory:` |
 
 **Why Livewire:** the specification asks for an Excel-like one-page control center with inline edits, drawers and server-side pagination. Livewire keeps the money/inventory posting in PHP services while providing interactive grids without duplicating validation in JavaScript. Alpine handles purely presentational state (menus, dismissible banners).
 

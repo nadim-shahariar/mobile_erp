@@ -28,7 +28,7 @@ Legend: ✅ implemented and verified · 🚧 in progress · ⬜ not started
 | Test harness + scenario builder | ✅ | `tests/Concerns/BuildsErpScenario.php` |
 | ERD, migration plan, risk list | ✅ | `docs/ERD.md`, `docs/ARCHITECTURE.md` |
 
-**Gate:** `php artisan migrate:fresh --seed` succeeds; login/logout/unit switch work; 271 tests green.
+**Gate:** `php artisan migrate:fresh --seed` succeeds; login/logout/unit switch work; 275 tests green.
 
 ---
 
@@ -60,7 +60,7 @@ Legend: ✅ implemented and verified · 🚧 in progress · ⬜ not started
 - `tests/Feature/Inventory/InventoryGridQueryTest.php` — no cross-unit leakage, cost masking.
 - `tests/Feature/Imports/PhoneImportTest.php` — analyzer, the shop's sheet headers, end-to-end CSV commit.
 - `tests/Feature/Inventory/InventoryGridQueryTest.php` — sheet columns, inline price/status edits, adapter/cable bundle.
-- 271 tests / 1,713 assertions passing on SQLite.
+- 275 tests / 1,737 assertions passing on SQLite.
 
 ### Phase 1 items deliberately deferred (tracked in status)
 

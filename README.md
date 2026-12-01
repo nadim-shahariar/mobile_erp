@@ -30,6 +30,8 @@ A production-oriented Laravel application for a single or multi-branch mobile ha
 - **IMEI history screen** — cycles, events, actors, documents, current custody/sellability.
 - **Safe delete** — delete mistaken manual phone entries (single or selected) with automatic opening-journal reversal, and delete unused catalog products; sold/purchased/used records are protected.
 - **POS stock counter** — the POS header shows how many available phones are in the active unit.
+- **Reports workspace** — sidebar Reports page with day/month/year grouping, today/week/month/year/custom ranges, sales/purchases/dues/expenses/collections/supplier payments/stock valuation and a print button.
+- **Accessory removal** — Accessories stock has a Delete action that writes off remaining stock and archives the item while retaining purchase/sale history.
 - **Roles, units, staff, settings, audit log** — owner/manager/cashier/staff with server-side permissions and unit scope.
 - **Bilingual shell** — English + Bangla navigation/common labels; full translation is a later phase.
 

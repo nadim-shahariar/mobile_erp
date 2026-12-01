@@ -54,8 +54,9 @@
                 @can('purchase.view')<x-erp.nav-item :href="route('purchases.index')" :active="request()->routeIs('purchases.*')" icon="receipt">Purchases</x-erp.nav-item>@if(\App\Models\Setting::get('features.purchase_lots',true))<x-erp.nav-item :href="route('purchase-lots')" :active="request()->routeIs('purchase-lots')" icon="truck">Lot orders & receive</x-erp.nav-item>@endif @endcan
                 @can('stock.transfer.view')<x-erp.nav-item :href="route('transfers.index')" :active="request()->routeIs('transfers.*')" icon="arrows">Transfer history</x-erp.nav-item>@endcan
             </details>
-            <details @if(request()->routeIs('product-sheet','sales.*','customers.*','suppliers.*','payment-reminders')) open @endif class="space-y-1">
+            <details @if(request()->routeIs('reports.*','product-sheet','sales.*','customers.*','suppliers.*','payment-reminders')) open @endif class="space-y-1">
                 <summary class="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Accounts & reports</summary>
+                @can('reports.sales')<x-erp.nav-item :href="route('reports.index')" :active="request()->routeIs('reports.*')" icon="receipt">Reports</x-erp.nav-item>@endcan
                 @can('reports.cost_profit')@can('inventory.cost.view')<x-erp.nav-item :href="route('product-sheet')" :active="request()->routeIs('product-sheet')" icon="receipt">Stock & profit sheet</x-erp.nav-item>@endcan @endcan
                 @can('invoice.view')<x-erp.nav-item :href="route('sales.index')" :active="request()->routeIs('sales.*')" icon="receipt">Sales & invoices</x-erp.nav-item><x-erp.nav-item :href="route('payment-reminders')" :active="request()->routeIs('payment-reminders')" icon="clock">Payment reminders</x-erp.nav-item>@endcan
                 @can('customer.view')<x-erp.nav-item :href="route('customers.index')" :active="request()->routeIs('customers.*')" icon="users">Customers & due</x-erp.nav-item>@endcan

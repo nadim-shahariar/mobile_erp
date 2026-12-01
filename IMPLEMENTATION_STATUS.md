@@ -1,9 +1,9 @@
 # IMPLEMENTATION STATUS — Mobile Shop ERP
 
-**Last updated:** 1 December 2026
+**Last updated:** 2 December 2026
 **Repository:** `mobile-shop-erp/`
 **Current stage:** Phase 0 complete · Phase 1 complete · Phase 2 core complete · Phase 3 partial (installments/reminders) · Phase 4 partial (exchange/temporary delivery/repair desk) · Phase 5 partial (expenses/salary) · Phase 6 partial (profit sheet/POS counter views)
-**Test status:** `php artisan test` → **271 passed, 1,713 assertions** (SQLite in-memory)
+**Test status:** `php artisan test` → **275 passed, 1,737 assertions** (SQLite in-memory)
 
 > This file is the single source of truth for progress. Update it at the end of every working session before handing off. Never mark an item done here unless the migration, service, authorization, UI and test exist and were run.
 
@@ -34,7 +34,7 @@ Installed but unused packages: `laravel/sail` (not used), `laravel/breeze` (dev-
 ### 2.1 Phase 0 — foundation
 
 - [x] Laravel 12 scaffold, package compatibility verified, `.env.example` documented.
-- [x] 30 migrations creating 58 tables (including Laravel auth/cache/job tables and spatie tables).
+- [x] 32 migrations creating 58 tables (including Laravel auth/cache/job tables and spatie tables).
 - [x] Business units with codes/names/timezone; user↔unit pivot; default unit.
 - [x] Users with active/locked state, rank-free unit access, locale, last-login metadata.
 - [x] Staff profiles (code, designation, join date, salary config fields ready for Phase 5).
@@ -122,6 +122,8 @@ Installed but unused packages: `laravel/sail` (not used), `laravel/breeze` (dev-
 - [x] **Product delete:** the catalog exposes single and selected deletion for unused products/variants. Any stock, purchase, sale, transfer, lot, accessory movement or exchange reference blocks deletion and recommends deactivation.
 - [x] Both actions are permission-gated (`inventory.update` / `catalog.manage`), audited (`inventory.deleted` / `catalog.product_deleted`) and covered by service + Livewire tests.
 - [x] **POS header stock counter:** the active unit badge now shows the number of available phones (in-unit, sellable, open cycle) and refreshes after stock moves/sales.
+- [x] **Accessories stock Delete:** removes an accessory from the active list, writes off remaining on-hand quantity with a stock/journal movement, refuses reserved stock, and keeps purchase/sale history. Products are archived inside the catalog rather than destroying financial history.
+- [x] **Reports:** branch-scoped `/reports` page with day/month/year grouping and today/week/month/last-month/year/custom ranges. Covers overview, sales, purchases, customer dues, expenses, collections, supplier payments and current stock valuation; print/PDF button included.
 
 ### 2.9 Route map delivered
 
@@ -142,6 +144,7 @@ Installed but unused packages: `laravel/sail` (not used), `laravel/breeze` (dev-
 | `/suppliers` | `SupplierIndex` | `supplier.view/manage` |
 | `/imports/phones` | `PhoneImport` | `inventory.import` + `purchase.approve` to commit |
 | `/staff` | `StaffIndex` | `staff.view/manage` |
+| `/reports` | `ReportIndex` | `reports.sales` |
 | `/settings` | `SettingsPage` | `settings.manage` |
 | `/invoice-preview` | `InvoiceController@preview` | `settings.manage` |
 | `/staff-salary` | `SalaryIndex` | `payroll.run` |
@@ -160,7 +163,7 @@ php artisan migrate:fresh --seed
 # 2026_01_... all migrations DONE, Permission/BusinessUnit/AdminUser seeders DONE
 
 php artisan test
-# Tests: 271 passed (1,713 assertions), Duration ~31s
+# Tests: 275 passed (1,737 assertions), Duration ~33s
 
 npm install --cache /tmp/mserp-npm-cache
 npm run build
@@ -201,6 +204,8 @@ Verified test coverage by area:
 | Guarded phone delete: manual only, journal reversal, sold/purchased refusal, bulk | `tests/Feature/Inventory/InventoryDeletionTest.php` |
 | Guarded product delete: unused only, used-product refusal, bulk | `tests/Feature/Catalog/ProductDeletionTest.php` |
 | POS header stock count by active unit | `tests/Feature/Sales/PosStockAndTenderTest.php` |
+| Accessory delete/archive, stock write-off, reserved-stock refusal, journals | `tests/Feature/Inventory/AccessoryDeletionTest.php` |
+| Reports, date/group filters, branch scope and permission | `tests/Feature/Reports/ReportIndexTest.php` |
 
 **Authenticated HTTP smoke test (1 Dec 2026):** fresh isolated SQLite database migrated/seeded from zero; owner routes `/dashboard`, `/pos`, `/sales`, `/customers`, `/inventory`, `/inventory/new`, `/inventory/bulk-entry`, `/purchases`, `/purchases/create`, `/catalog`, `/purchase-lots`, `/suppliers`, `/imports/phones`, `/staff`, `/settings`, `/profile`, `/payment-reminders`, `/staff-salary`, `/invoice-preview`, `/invoices/1` all returned HTTP 200. The POS rendered its live "phones in stock" counter; inventory and catalog rendered their Delete actions. Role checks: cashier 200 on POS/sales/customers/inventory and 403 on purchases/catalog/staff/settings; staff 200 on inventory/intake and 403 on POS/sales/purchases. Demo ledger debits = credits (490,500.00) with zero unbalanced entries; ledger handset/accessory balances equal stock value.
 
@@ -297,4 +302,5 @@ Track progress by appending to section 8, not by editing historical claims.
 | 2026-11-19 | Phase 2 core: POS terminal, customers/shops, invoices + print, split tenders, due + collections, chart of accounts, balanced journals for sales/purchases/intake/adjustments/collections, dashboard sales metrics, demo sale. Ledger reconciles to stock. |
 | 2026-11-20 | Overnight feature pass: installment schedules/reminders, exchange/trade-in with split payouts, temporary shop/person delivery, POS quick expenses, salary/advance ledger, invoice branding/preview. 183 tests / 881 assertions. |
 | 2026-11-20 | QA fixes: money parser accepts `5.`/`.5`/`+5`; global-vs-unit document numbers and sequence scope concurrency; collection allocates oldest overdue schedule across invoices; salary snapshots refresh after backdated rates and can finalize without a record; expense render permission; delivery shop classification/deposit permissions/stale-handoff reset; exchange IMEI normalization/secondary-only; delivery/schedule date guards. |
-| 2026-12-01 | Added guarded single/bulk delete for mistaken phone stock and unused catalog products with journal reversal, audits and permission gates; added the available-phone counter to the POS header. Also made test sessions PHP 8.6-safe. 271 tests / 1,713 assertions. |
+| 2026-12-01 | Added guarded single/bulk delete for mistaken phone stock and unused catalog products with journal reversal, audits and permission gates; added the available-phone counter to the POS header. Also made test sessions PHP 8.6-safe. |
+| 2026-12-02 | Added accessory "Delete" archive/write-off on the Accessories stock page, plus a full Reports workspace (overview, sales, purchases, customer dues, expenses, collections, supplier payments, stock valuation) with day/month/year grouping, custom ranges and print. 275 tests / 1,737 assertions. |
