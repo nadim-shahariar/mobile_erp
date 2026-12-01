@@ -63,7 +63,7 @@ Implemented permissions are used by Phase 0/1 endpoints. Permissions marked *res
 | `inventory.view` | ✓ | grid, timeline |
 | `inventory.cost.view` | ✓ | cost basis / valuation / price columns |
 | `inventory.create` | ✓ | manual intake |
-| `inventory.update` | ✓ | profile + IMEI correction |
+| `inventory.update` | ✓ | profile, IMEI correction, delete mistaken manual phone stock |
 | `inventory.import` | ✓ | bulk entry, Excel wizard |
 | `inventory.adjust` | ✓ policy | accessory adjustment service (UI pending) |
 | `inventory.imei.override` | ✓ | legacy / unverified IMEI flagging |
@@ -73,11 +73,11 @@ Implemented permissions are used by Phase 0/1 endpoints. Permissions marked *res
 | `supplier.view` | ✓ | supplier list |
 | `supplier.manage` | ✓ | create/edit supplier |
 | `catalog.view` | ✓ | products + variants |
-| `catalog.manage` | ✓ | create product/variant |
+| `catalog.manage` | ✓ | create/edit product/variant, delete unused product |
 | `stock.transfer.view` | ✓ | transfer list/detail |
 | `stock.transfer.create` | ✓ | request transfer |
 | `stock.transfer.approve` | ✓ | dispatch/receive transfers |
-| `repair.create`, `repair.receive` | reserved | Phase 4 |
+| `repair.create`, `repair.receive` | ✓ | send to / receive from repair desk |
 | `pos.sell` | ✓ | POS sale posting |
 | `sale.refund`, `sale.cancel`, `pos.discount.override` | reserved | Phase 4 approval flows |
 | `invoice.view`, `invoice.print` | ✓ | sales list + printable invoice |
@@ -158,7 +158,7 @@ It warns when the default password is still in use. The owner must change it imm
 | | create | `inventory.create` + a unit |
 | | update/adjust | permission + unit access |
 | | import | `inventory.import` + a unit |
-| | delete | always false |
+| | delete | `inventory.update` + unit; service allows only first manual/opening entry with no sale/transfer/repair/exchange/delivery history |
 | Purchase | viewAny/view | `purchase.view` + purchase unit |
 | | create/update | `purchase.create`; update only while draft |
 | | receive/cancel | `purchase.approve` + unit |
@@ -168,7 +168,8 @@ It warns when the default password is still in use. The owner must change it imm
 | | dispatch | `stock.transfer.approve` + source access |
 | | receive | `stock.transfer.approve` + destination access |
 | | cancel | source access + (approver or requester) |
-| Product/Supplier | view vs manage | `catalog.*` / `supplier.*` |
+| Product | view vs manage | `catalog.view` / `catalog.manage`; delete `catalog.manage` + no stock/purchase/sale/lot/transfer/exchange references |
+| Supplier | view vs manage | `supplier.view` / `supplier.manage` |
 | ImportBatch | create/commit | `inventory.import`; commit additionally requires `purchase.approve` |
 | BusinessUnit | view/update | `unit.view` + access / `settings.manage` |
 | Sale | view/print | `invoice.view`/`invoice.print` + invoice unit access |

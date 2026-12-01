@@ -27,6 +27,6 @@ class ProductCategoryTest extends TestCase
         $this->assertSame(1, $product->variants()->count());
         $screen->call('openVariantModal', $product->id)->assertSee('Accessory stock item')->assertDontSee('>Storage</label>', false)->assertDontSee('>RAM</label>', false);
         Livewire::test(Accessories::class)->call('editProduct', ProductVariant::sole()->id)->set('categoryName', 'Camera ring')->set('productName', 'Camera ring for iPhone')->set('salePrice', '150')->call('save')->assertHasNoErrors()->set('categoryFilter', 'Camera ring')->assertSee('Camera ring for iPhone')->set('categoryFilter', 'Charger')->assertDontSee('Camera ring for iPhone');
-        $this->assertNotSame(ProductCategories::resolve('Cable', 'ACCESSORY'), ProductCategories::resolve('Cable','PHONE'));
+        $this->assertNotSame(ProductCategories::resolve('Cable', 'ACCESSORY'), ProductCategories::resolve('Cable', 'PHONE'));
     }
 }

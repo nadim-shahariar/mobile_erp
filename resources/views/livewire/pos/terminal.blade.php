@@ -1,5 +1,5 @@
 <div class="pos-workspace grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
-    <div class="pos-heading xl:col-span-2"><div><p class="pos-eyebrow">SALES WORKSPACE</p><h1>Point of sale</h1><p>Scan a product. Sell, send, repair or receive it here.</p></div><span class="pos-unit-badge"><span aria-hidden="true"></span>{{ $unit?->name ?? 'Select unit' }} · Counter open</span></div>
+    <div class="pos-heading xl:col-span-2"><div><p class="pos-eyebrow">SALES WORKSPACE</p><h1>Point of sale</h1><p>Scan a product. Sell, send, repair or receive it here.</p></div><div class="flex flex-wrap items-center gap-2"><span class="pos-unit-badge"><span aria-hidden="true"></span>{{ $unit?->name ?? 'Select unit' }} · Counter open</span><span class="pos-stock-badge"><strong>{{ number_format($phoneStockCount) }}</strong> phones in stock</span></div></div>
     @include('livewire.pos.sticker-dialog')
     @if($quickToolInfo)
     <div class="fixed inset-0 z-50 flex flex-col bg-slate-900/60 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="{{ $quickToolInfo[0] }}" x-data @keydown.escape.window="$wire.closeQuickTool()" @message.window="if($event.origin===window.location.origin && $event.source===$refs.quickFrame.contentWindow && $event.data?.type==='gi-close-quick') $wire.closeQuickTool()">

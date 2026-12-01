@@ -996,6 +996,14 @@ class PosTerminal extends Component
         $user = auth()->user();
         $unitIds = $user->accessibleUnitIds();
         $unit = BusinessUnit::query()->whereIn('id', $unitIds)->active()->find((int) $this->unitId);
+        $phoneStockCount = $unit !== null
+            ? SerializedUnit::query()
+                ->where('current_unit_id', $unit->getKey())
+                ->where('current_custody', Custody::InUnit->value)
+                ->where('sellability_status', Sellability::Available->value)
+                ->whereHas('activeCycle')
+                ->count()
+            : 0;
 
         $phoneResults = collect();
 
@@ -1106,6 +1114,7 @@ class PosTerminal extends Component
             'exchangeAccessories' => ProductVariant::whereHas('product', fn ($q) => $q->where('product_type', 'ACCESSORY')->where('is_active', true))->get(),
             'units' => BusinessUnit::query()->whereIn('id', $unitIds)->active()->ordered()->get(),
             'unit' => $unit,
+            'phoneStockCount' => $phoneStockCount,
             'customers' => Customer::query()->active()->orderBy('name')->limit(300)->get(),
             'selectedCustomer' => $this->customerId !== null ? Customer::query()->find($this->customerId) : null,
             'phoneResults' => $phoneResults,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Inventory;
 
+use App\Domain\Inventory\InventoryDeletionService;
 use App\Domain\Inventory\InventoryGridQuery;
 use App\Domain\Inventory\SerialIdentityService;
 use App\Domain\Inventory\UnitAccessoryService;
@@ -85,6 +86,75 @@ class InventoryGrid extends Component
     public string $transferDestination = '';
 
     public string $transferNotes = '';
+
+    /** @var list<string> */
+    public array $selectedUnitIds = [];
+
+    /** @var list<string> */
+    public array $pageUnitIds = [];
+
+    public function toggleAllUnits(): void
+    {
+        $this->selectedUnitIds = count($this->selectedUnitIds) >= count($this->pageUnitIds)
+            ? []
+            : $this->pageUnitIds;
+    }
+
+    public function deleteUnit(int $unitId, InventoryDeletionService $deletion): void
+    {
+        $unit = SerializedUnit::query()->findOrFail($unitId);
+        $this->authorize('delete', $unit);
+
+        try {
+            $deletion->delete($unit, auth()->user());
+        } catch (ErpException $exception) {
+            $this->addError('grid', $exception->getMessage());
+
+            return;
+        }
+
+        $this->selectedUnitIds = array_values(array_diff($this->selectedUnitIds, [(string) $unitId]));
+        session()->flash('success', 'Mistaken phone entry deleted and its opening journal reversed.');
+    }
+
+    public function deleteSelectedUnits(InventoryDeletionService $deletion): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $this->selectedUnitIds)));
+
+        if ($ids === []) {
+            $this->addError('grid', 'Select at least one phone to delete.');
+
+            return;
+        }
+
+        $deleted = 0;
+        $blocked = [];
+
+        foreach ($ids as $id) {
+            $unit = SerializedUnit::query()->find($id);
+
+            if ($unit === null) {
+                continue;
+            }
+
+            $this->authorize('delete', $unit);
+
+            try {
+                $deletion->delete($unit, auth()->user());
+                $deleted++;
+            } catch (ErpException $exception) {
+                $blocked[] = ($unit->primaryIdentifier() ?? '#'.$unit->id).': '.$exception->getMessage();
+            }
+        }
+
+        $this->selectedUnitIds = [];
+
+        if ($blocked !== []) {
+            $this->addError('grid', $deleted.' phone(s) deleted. Not deleted: '.implode(' ', array_slice($blocked, 0, 3)));
+        } else {
+            session()->flash('success', $deleted.' phone(s) deleted and their opening journals reversed.');
+        }
+    }
 
     public function openTransfer(int $phoneId): void
     {
@@ -333,6 +403,7 @@ class InventoryGrid extends Component
             'sort' => $this->sort,
             'direction' => $this->direction,
         ])->paginate($this->perPage);
+        $this->pageUnitIds = $units->getCollection()->map(fn (SerializedUnit $unit): string => (string) $unit->getKey())->all();
 
         return view('livewire.inventory.grid', [
             'transferPhone' => $this->transferPhoneId ? SerializedUnit::with('currentUnit', 'variant.product.brand')->find($this->transferPhoneId) : null,

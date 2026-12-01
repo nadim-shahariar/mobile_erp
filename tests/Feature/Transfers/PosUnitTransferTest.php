@@ -91,8 +91,8 @@ class PosUnitTransferTest extends TestCase
         $restricted = $this->staff('manager', [$this->unitTwo->id]);
         $this->actingAs($restricted);
         app(UnitContext::class)->set($restricted, $this->unitTwo);
-        Livewire::actingAs($restricted)->test(PosTerminal::class)->call('openUnitTransfer', $phone->id)->set('transferDestination',(string) $this->unitOne->id)->call('transferSelectedPhone')->assertForbidden();
-        $this->assertSame(0,StockTransfer::count());
-        $this->assertSame($this->unitTwo->id,$phone->refresh()->current_unit_id);
+        Livewire::actingAs($restricted)->test(PosTerminal::class)->call('openUnitTransfer', $phone->id)->set('transferDestination', (string) $this->unitOne->id)->call('transferSelectedPhone')->assertForbidden();
+        $this->assertSame(0, StockTransfer::count());
+        $this->assertSame($this->unitTwo->id, $phone->refresh()->current_unit_id);
     }
 }

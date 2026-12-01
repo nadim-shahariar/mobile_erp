@@ -6,6 +6,7 @@ use App\Domain\Reporting\PosStockSummary;
 use App\Domain\Sales\SaleService;
 use App\Domain\Transfers\PosUnitTransferService;
 use App\Livewire\Pos\PosTerminal;
+use App\Models\SerializedUnit;
 use App\Models\Setting;
 use App\Support\UnitContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,6 +66,30 @@ class PosStockAndTenderTest extends TestCase
         $summary = collect(app(PosStockSummary::class)->forUnit($owner, $this->unitTwo->id))->keyBy('id');
         $this->assertSame(0, $summary[$this->unitOne->id]['transferred']);
         $this->assertSame(2, $summary[$this->unitTwo->id]['stock']);
+    }
+
+    public function test_pos_header_shows_available_phone_count_for_the_active_unit(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
+        $this->actingAs($owner);
+        app(UnitContext::class)->set($owner, $this->unitTwo);
+        $variant = $this->phoneVariant();
+        $this->addPhoneToStock($owner, $this->unitTwo, $variant, $this->validImei(1207));
+        $this->addPhoneToStock($owner, $this->unitTwo, $variant, $this->validImei(1208));
+        $this->addPhoneToStock($owner, $this->unitOne, $variant, $this->validImei(1209));
+
+        $component = Livewire::actingAs($owner)->test(PosTerminal::class)
+            ->assertSeeHtml('<strong>2</strong> phones in stock');
+
+        $sold = SerializedUnit::where('primary_imei', $this->validImei(1207))->sole();
+        app(SaleService::class)->post([
+            'business_unit_id' => $this->unitTwo->id,
+            'items' => [['line_type' => 'PHONE', 'serialized_unit_id' => $sold->id, 'unit_price' => '60000']],
+            'payments' => [['method' => 'CASH', 'amount' => '60000']],
+        ], $owner);
+
+        Livewire::actingAs($owner)->test(PosTerminal::class)
+            ->assertSeeHtml('<strong>1</strong> phones in stock');
     }
 
     public function test_sold_transferred_phone_and_inaccessible_units_are_excluded(): void

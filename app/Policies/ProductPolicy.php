@@ -31,6 +31,6 @@ class ProductPolicy
 
     public function delete(User $user, Product $product): bool
     {
-        return false;
+        return $user->can('catalog.manage');
     }
 }

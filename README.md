@@ -6,7 +6,7 @@ A git_gadget software project by [K. M. Nadim Shahariar](https://github.com/nadi
 
 A production-oriented Laravel application for a single or multi-branch mobile handset shop, built against `MASTER_PROJECT_SPECIFICATION.md`.
 
-**Current build: Phase 0 + Phase 1 + Phase 2 core complete, with partial Phase 3–5.** That includes POS, customers/shops, invoices, dues and installment schedules, reminders, exchange/trade-in, temporary shop delivery, quick expenses, salary/advance ledger, and a double-entry ledger. Cashier shifts, returns/refunds, approval thresholds and the full report/export suite are **not implemented**; the UI does not pretend they are. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+**Current build: Phase 0 + Phase 1 + Phase 2 core complete, with partial Phase 3–6.** That includes POS, customers/shops, invoices, dues and installment schedules, reminders, exchange/trade-in, temporary shop delivery, repair desk, purchase lots, supplier payments, quick stock entry, quick expenses, salary/advance ledger, a profit sheet and a double-entry ledger. Cashier shifts, returns/refunds, approval thresholds and the full report/export suite are **not implemented**; the UI does not pretend they are. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ---
 
@@ -28,6 +28,8 @@ A production-oriented Laravel application for a single or multi-branch mobile ha
 - **Shop sheet row entry** — model/IMEI/buying party/storage/battery/cycles/colour/box/buy & sell price/receiving date/due reason/adapter & cable bundle, exactly as the existing Excel row. See [docs/SHEET_ROW_MAPPING.md](docs/SHEET_ROW_MAPPING.md).
 - **Bulk paste & Excel/CSV import wizard** — validation, duplicate detection, dry run, per-row error report, batch audit.
 - **IMEI history screen** — cycles, events, actors, documents, current custody/sellability.
+- **Safe delete** — delete mistaken manual phone entries (single or selected) with automatic opening-journal reversal, and delete unused catalog products; sold/purchased/used records are protected.
+- **POS stock counter** — the POS header shows how many available phones are in the active unit.
 - **Roles, units, staff, settings, audit log** — owner/manager/cashier/staff with server-side permissions and unit scope.
 - **Bilingual shell** — English + Bangla navigation/common labels; full translation is a later phase.
 

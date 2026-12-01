@@ -5,6 +5,9 @@
         <x-slot:actions>
             @can('inventory.view')<a href="{{ route('accessories.index') }}" class="rounded-lg border px-3 py-2 text-sm font-semibold text-indigo-700">Accessories stock</a>@endcan
             @if ($canManage)
+                @if (count($selectedProductIds))
+                    <button type="button" wire:click="deleteSelectedProducts" wire:confirm="Delete the selected unused products permanently?" class="rounded-lg border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700">Delete selected ({{ count($selectedProductIds) }})</button>
+                @endif
                 <button type="button" wire:click="openProductModal" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">New product</button>
             @endif
         </x-slot:actions>
@@ -26,6 +29,11 @@
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50 text-left text-[11px] uppercase tracking-wider text-slate-500">
                     <tr>
+                        <th class="px-2 py-2.5 font-semibold">
+                            @if ($canManage)
+                                <input type="checkbox" wire:click="toggleAllProducts" aria-label="Select all products on this page" @checked(count($selectedProductIds) > 0 && count($selectedProductIds) >= count($pageProductIds))>
+                            @endif
+                        </th>
                         <th class="px-4 py-2.5 font-semibold">Product</th>
                         <th class="px-4 py-2.5 font-semibold">Type</th>
                         <th class="px-4 py-2.5 font-semibold">Brand</th>
@@ -38,6 +46,11 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($products as $product)
                         <tr wire:key="product-{{ $product->id }}" class="hover:bg-slate-50/70">
+                            <td class="px-2 py-2.5">
+                                @if ($canManage)
+                                    <input type="checkbox" value="{{ $product->id }}" wire:model.live="selectedProductIds" aria-label="Select {{ $product->name }}">
+                                @endif
+                            </td>
                             <td class="px-4 py-2.5">
                                 <p class="font-medium text-slate-900">{{ $product->name }}</p>
                                 <p class="text-xs text-slate-500">{{ $product->model ?? 'No model code' }} · {{ $product->sku ?? 'No SKU' }}</p>
@@ -59,12 +72,13 @@
                                 @if ($canManage)
                                     @if($product->product_type===\App\Enums\ProductType::Phone || $product->variants->isEmpty())<button type="button" wire:click="openVariantModal({{ $product->id }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">{{ $product->product_type === \App\Enums\ProductType::Phone ? 'Add phone specification' : 'Set up stock item' }}</button>@else<a href="{{ route('accessories.index') }}" class="rounded border px-2 py-1 text-xs text-indigo-700">Manage accessory stock</a>@endif
                                     <button type="button" wire:click="openProductModal({{ $product->id }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Edit</button>
+                                    <button type="button" wire:click="deleteProduct({{ $product->id }})" wire:confirm="Delete this unused product permanently?" class="rounded border border-rose-300 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50">Delete</button>
                                 @endif
                             </td>
                         </tr>
                         @if ($product->variants->isNotEmpty())
                             <tr class="bg-slate-50/50">
-                                <td colspan="7" class="px-4 pb-2.5">
+                                <td colspan="8" class="px-4 pb-2.5">
                                     <div class="flex flex-wrap gap-1.5">
                                         @foreach ($product->variants as $variant)
                                             <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600">
@@ -80,7 +94,7 @@
                         @endif
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-12 text-center">
+                            <td colspan="8" class="px-4 py-12 text-center">
                                 <p class="text-sm font-medium text-slate-700">No catalog products yet.</p>
                                 <p class="mt-1 text-xs text-slate-500">Create a phone model before adding inventory.</p>
                             </td>

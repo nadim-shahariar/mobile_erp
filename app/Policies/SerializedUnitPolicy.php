@@ -58,8 +58,7 @@ class SerializedUnitPolicy
 
     public function delete(User $user, SerializedUnit $unit): bool
     {
-        // Handset identities and their history are never deleted.
-        return false;
+        return $user->can('inventory.update') && $this->canSeeUnit($user, $unit);
     }
 
     /**

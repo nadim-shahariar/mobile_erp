@@ -5,6 +5,11 @@
     <x-erp.page-header title="Inventory" subtitle="IMEI-level handset stock with live custody, sellability and cost basis. Edits are audited and never overwrite IMEI history.">
         <x-slot:actions>
             @can('inventory.view')<a href="{{ route('accessories.index') }}" class="rounded-lg border px-3 py-2 text-sm font-semibold text-indigo-700">Accessories stock</a>@endcan
+            @can('inventory.update')
+                @if (count($selectedUnitIds))
+                    <button type="button" wire:click="deleteSelectedUnits" wire:confirm="Delete the selected mistaken phone entries permanently? Their opening journals will be reversed." class="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">Delete selected ({{ count($selectedUnitIds) }})</button>
+                @endif
+            @endcan
             @can('inventory.create')
                 <a href="{{ route('inventory.create') }}" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">Add stock</a>
             @endcan
@@ -84,6 +89,9 @@
             <table class="min-w-[1750px] divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50">
                     <tr class="text-left text-[11px] uppercase tracking-wider text-slate-500">
+                        <th class="px-2 py-2.5 font-semibold">
+                            @can('inventory.update')<span class="sr-only">Select</span>@endcan
+                        </th>
                         <th class="px-2 py-2.5 font-semibold">#</th>
                         <th class="px-3 py-2.5 font-semibold">Device</th>
                         <th class="px-3 py-2.5 font-semibold">IMEI 1</th>
@@ -114,6 +122,10 @@
                             $cycle = $unit->activeCycle;
                             $sourceLine = $cycle?->source;
                             $purchase = $sourceLine instanceof \App\Models\PurchaseLine ? $sourceLine->purchase : null;
+                            $deletable = $canUpdate && $cycle && $cycle->cycle_no === 1
+                                && in_array($cycle->source_type, [\App\Enums\AcquisitionSource::Adjustment, \App\Enums\AcquisitionSource::OpeningBalance, \App\Enums\AcquisitionSource::LegacyImport], true)
+                                && $unit->current_custody === \App\Enums\Custody::InUnit
+                                && $unit->sellability_status === \App\Enums\Sellability::Available;
                             $stateTone = match (true) {
                                 $unit->current_custody === \App\Enums\Custody::InTransit => 'amber',
                                 $unit->current_custody === \App\Enums\Custody::AtRepairVendor => 'blue',
@@ -123,6 +135,11 @@
                             };
                         @endphp
                         <tr wire:key="handset-{{ $unit->id }}" class="align-middle hover:bg-slate-50/70">
+                            <td class="px-2 py-2">
+                                @if ($deletable)
+                                    <input type="checkbox" value="{{ $unit->id }}" wire:model.live="selectedUnitIds" aria-label="Select {{ $unit->primary_imei ?? $unit->id }} for deletion">
+                                @endif
+                            </td>
                             <td class="px-2 py-2 text-xs tabular-nums text-slate-500">{{ $units->firstItem() + $index }}</td>
                             <td class="px-3 py-2">
                                 <p class="font-medium text-slate-900">{{ $unit->variant?->product?->brand?->name }} {{ $unit->variant?->product?->name }}</p>
@@ -251,13 +268,16 @@
                                                 @can('stock.transfer.approve')<button type="button" wire:click="openTransfer({{ $unit->id }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Transfer</button>@endcan
                                             @endif
                                         @endcan
+                                        @if ($deletable)
+                                            <button type="button" wire:click="deleteUnit({{ $unit->id }})" wire:confirm="Delete this mistaken phone entry permanently? Its opening journal will be reversed." class="rounded border border-rose-300 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50">Delete</button>
+                                        @endif
                                     @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $canSeeCost ? 18 : 15 }}" class="px-4 py-12 text-center">
+                            <td colspan="{{ $canSeeCost ? 19 : 16 }}" class="px-4 py-12 text-center">
                                 <p class="text-sm font-medium text-slate-700">No handsets match these filters.</p>
                                 <p class="mt-1 text-xs text-slate-500">Adjust the filters, or add a phone / receive a purchase to create real stock.</p>
                                 @can('inventory.create')

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Catalog;
 
 use App\Domain\Catalog\ProductCategories;
+use App\Domain\Catalog\ProductDeletionService;
 use App\Enums\Custody;
 use App\Enums\ProductType;
 use App\Enums\Sellability;
@@ -72,8 +73,77 @@ class ProductIndex extends Component
 
     public string $reorderPoint = '0';
 
+    /** @var list<string> */
+    public array $selectedProductIds = [];
+
+    /** @var list<string> */
+    public array $pageProductIds = [];
+
     #[On('catalog-model-added')]
     public function refreshModelChoices(): void {}
+
+    public function toggleAllProducts(): void
+    {
+        $this->selectedProductIds = count($this->selectedProductIds) >= count($this->pageProductIds)
+            ? []
+            : $this->pageProductIds;
+    }
+
+    public function deleteProduct(int $productId, ProductDeletionService $deletion): void
+    {
+        $product = Product::query()->findOrFail($productId);
+        $this->authorize('delete', $product);
+
+        try {
+            $deletion->delete($product, auth()->user());
+        } catch (ErpException $exception) {
+            $this->addError('product', $exception->getMessage());
+
+            return;
+        }
+
+        $this->selectedProductIds = array_values(array_diff($this->selectedProductIds, [(string) $productId]));
+        session()->flash('success', 'Unused product deleted.');
+    }
+
+    public function deleteSelectedProducts(ProductDeletionService $deletion): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $this->selectedProductIds)));
+
+        if ($ids === []) {
+            $this->addError('product', 'Select at least one product to delete.');
+
+            return;
+        }
+
+        $deleted = 0;
+        $blocked = [];
+
+        foreach ($ids as $id) {
+            $product = Product::query()->find($id);
+
+            if ($product === null) {
+                continue;
+            }
+
+            $this->authorize('delete', $product);
+
+            try {
+                $deletion->delete($product, auth()->user());
+                $deleted++;
+            } catch (ErpException $exception) {
+                $blocked[] = $product->name.': '.$exception->getMessage();
+            }
+        }
+
+        $this->selectedProductIds = [];
+
+        if ($blocked !== []) {
+            $this->addError('product', $deleted.' product(s) deleted. Not deleted: '.implode(' ', array_slice($blocked, 0, 3)));
+        } else {
+            session()->flash('success', $deleted.' product(s) deleted.');
+        }
+    }
 
     public function mount(): void
     {
@@ -258,6 +328,7 @@ class ProductIndex extends Component
         }
 
         $products = $query->orderBy('product_type')->orderBy('name')->paginate(25);
+        $this->pageProductIds = $products->getCollection()->map(fn (Product $product): string => (string) $product->getKey())->all();
 
         $variantIds = $products->getCollection()->flatMap(fn (Product $product) => $product->variants->pluck('id'))->all();
         $unitIds = auth()->user()->accessibleUnitIds();

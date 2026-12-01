@@ -74,7 +74,7 @@ class LotReceiptContinuityTest extends TestCase
         $form = Livewire::test(PurchaseLots::class)->call('openLot', $lot->id)->set('receiveUnitId', (string) $this->unitOne->id)->set("receipt.$first->id.selected", true)->set("receipt.$first->id.imei", $this->validImei(2115))->call('receive')->assertHasErrors('receiveUnitId')->assertSet('lotId', $lot->id);
         $this->assertSame(0, Purchase::count());
         $this->assertSame(0, SerializedUnit::count());
-        $form->set('receiveUnitId', (string) $this->unitTwo->id)->set("receipt.$first->id.imei", '123')->call('receive')->assertHasErrors()->assertSet('lotId',$lot->id)->assertSet("receipt.$first->id.selected",true);
-        $this->assertSame(3,$lot->lines()->where('status','PENDING')->count());
+        $form->set('receiveUnitId', (string) $this->unitTwo->id)->set("receipt.$first->id.imei", '123')->call('receive')->assertHasErrors()->assertSet('lotId', $lot->id)->assertSet("receipt.$first->id.selected", true);
+        $this->assertSame(3, $lot->lines()->where('status', 'PENDING')->count());
     }
 }

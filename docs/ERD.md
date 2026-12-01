@@ -523,6 +523,10 @@ erDiagram
 | `staff_members` | lightweight non-login employee recipient per branch (typed staff names), normalized_name unique per unit |
 | `staff_salary_rates` | unit, recipient_key `user:{id}`/`member:{id}`, effective_month, monthly_salary |
 | `salary_months` | unit, recipient_key, salary_month, salary_amount, finalized_at/by, journal_entry_id |
+| `purchase_lots` / `purchase_lot_lines` | supplier lot orders with pending/received/cancelled phone lines, expected/actual IMEI and buying cost |
+| `supplier_payments` | branch supplier payment, payment method, JSON purchase allocations, idempotency key |
+| `phone_repairs` | phone/cycle, OUT/RECEIVED, vendor, notes, cost, payment method, sent/received actors and timestamps |
+| `stock_transfers.return_of_transfer_id` | links a POS return transfer to the original outgoing transfer |
 | `document_sequences.scope_key` | `GLOBAL` or `UNIT:{id}` with unique `(key, scope_key, period)`; prevents duplicate numbers under concurrent first allocation |
 
 Accounting links: sales carry `trade_in_credit`, `deposit_credit`, `emi_rate`, `emi_charge`; sale items carry a condition snapshot in `details`; expenses/salary/exchange/delivery flows post through `journal_entries`/`journal_lines`.
@@ -570,6 +574,9 @@ php artisan migrate:status
 | 25 | `2026_11_20_000011_allow_walk_in_exchanges` | exchanges.customer_id nullable |
 | 26 | `2026_11_20_000012_add_sale_item_details` | sale_items.details snapshot |
 | 27 | `2026_11_20_000013_add_scope_key_to_document_sequences` | document_sequences.scope_key + unique scope |
+| 28 | `2026_11_20_000014_create_purchase_lots_and_supplier_payments` | purchase_lots, purchase_lot_lines, supplier_payments |
+| 29 | `2026_11_20_000015_add_transfer_return_reference` | stock_transfers.return_of_transfer_id |
+| 30 | `2026_11_20_000016_create_phone_repairs` | phone_repairs |
 
 Future phases append migrations only; Phase 0/1 tables are not rewritten.
 
