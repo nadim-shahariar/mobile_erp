@@ -53,6 +53,8 @@ class InvoiceVoidTest extends TestCase
         $this->actingAs($owner)->get(route('invoices.show', $sale))->assertOk()->assertSee('Edit invoice')->assertSee('Delete / void');
 
         Livewire::actingAs($owner)->test(SalesIndex::class)
+            ->assertSee('Edit')
+            ->assertSee('Delete')
             ->call('deleteSale', $sale->id)
             ->assertHasNoErrors()
             ->assertDontSeeHtml('wire:key="sale-'.$sale->id.'"')

@@ -60,7 +60,7 @@ Legend: ✅ implemented and verified · 🚧 in progress · ⬜ not started
 - `tests/Feature/Inventory/InventoryGridQueryTest.php` — no cross-unit leakage, cost masking.
 - `tests/Feature/Imports/PhoneImportTest.php` — analyzer, the shop's sheet headers, end-to-end CSV commit.
 - `tests/Feature/Inventory/InventoryGridQueryTest.php` — sheet columns, inline price/status edits, adapter/cable bundle.
-- 285 tests / 1,802 assertions passing on SQLite.
+- 285 tests / 1,804 assertions passing on SQLite.
 
 ### Phase 1 items deliberately deferred (tracked in status)
 

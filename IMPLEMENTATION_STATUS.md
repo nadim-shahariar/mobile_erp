@@ -3,7 +3,7 @@
 **Last updated:** 2 December 2026
 **Repository:** `mobile-shop-erp/`
 **Current stage:** Phase 0 complete · Phase 1 complete · Phase 2 core complete · Phase 3 partial (installments/reminders) · Phase 4 partial (exchange/temporary delivery/repair desk) · Phase 5 partial (expenses/salary) · Phase 6 partial (profit sheet/POS counter views)
-**Test status:** `php artisan test` → **285 passed, 1,802 assertions** (SQLite in-memory)
+**Test status:** `php artisan test` → **285 passed, 1,804 assertions** (SQLite in-memory)
 
 > This file is the single source of truth for progress. Update it at the end of every working session before handing off. Never mark an item done here unless the migration, service, authorization, UI and test exist and were run.
 
@@ -168,7 +168,7 @@ php artisan migrate:fresh --seed
 # 2026_01_... all migrations DONE, Permission/BusinessUnit/AdminUser seeders DONE
 
 php artisan test
-# Tests: 285 passed (1,802 assertions), Duration ~34s
+# Tests: 285 passed (1,804 assertions), Duration ~34s
 
 npm install --cache /tmp/mserp-npm-cache
 npm run build
@@ -315,4 +315,4 @@ Track progress by appending to section 8, not by editing historical claims.
 | 2026-12-02 | POS search now excludes products already on the invoice (and the scanned-phone fallback), so searching again cannot re-offer a selected phone/accessory. 276 tests / 1,741 assertions. |
 | 2026-12-02 | Product sticker print layout now uses a compact two-column detail grid, smaller barcode/type, two-line name clamping and denser spacing so long labels fit the configured mm size instead of being clipped. |
 | 2026-12-02 | Added posted-invoice correction for price, line/invoice discount, customer and note. Uses an adjustment journal, keeps invoice number/stock/payments, rejects totals below paid, hides the action for exchange/installment/deposit invoices and audits every edit. 281 tests / 1,768 assertions. |
-| 2026-12-02 | Added invoice delete/void from Sales list and invoice screen with full stock cycle/accessory restoration and journal/tender reversal; added POS per-line asking/reference-buy edit. Reference buying price is display-only and creates no purchase or supplier balance. 285 tests / 1,802 assertions. |
+| 2026-12-02 | Added invoice delete/void from Sales list and invoice screen with full stock cycle/accessory restoration and journal/tender reversal; added POS per-line asking/reference-buy edit. Reference buying price is display-only and creates no purchase or supplier balance. 285 tests / 1,804 assertions. |
