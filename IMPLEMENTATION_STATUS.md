@@ -3,7 +3,7 @@
 **Last updated:** 2 December 2026
 **Repository:** `mobile-shop-erp/`
 **Current stage:** Phase 0 complete · Phase 1 complete · Phase 2 core complete · Phase 3 partial (installments/reminders) · Phase 4 partial (exchange/temporary delivery/repair desk) · Phase 5 partial (expenses/salary) · Phase 6 partial (profit sheet/POS counter views)
-**Test status:** `php artisan test` → **275 passed, 1,737 assertions** (SQLite in-memory)
+**Test status:** `php artisan test` → **276 passed, 1,741 assertions** (SQLite in-memory)
 
 > This file is the single source of truth for progress. Update it at the end of every working session before handing off. Never mark an item done here unless the migration, service, authorization, UI and test exist and were run.
 
@@ -163,7 +163,7 @@ php artisan migrate:fresh --seed
 # 2026_01_... all migrations DONE, Permission/BusinessUnit/AdminUser seeders DONE
 
 php artisan test
-# Tests: 275 passed (1,737 assertions), Duration ~33s
+# Tests: 276 passed (1,741 assertions), Duration ~32s
 
 npm install --cache /tmp/mserp-npm-cache
 npm run build
@@ -203,7 +203,7 @@ Verified test coverage by area:
 | Global vs unit document sequences | `tests/Feature/DocumentNumberServiceTest.php` |
 | Guarded phone delete: manual only, journal reversal, sold/purchased refusal, bulk | `tests/Feature/Inventory/InventoryDeletionTest.php` |
 | Guarded product delete: unused only, used-product refusal, bulk | `tests/Feature/Catalog/ProductDeletionTest.php` |
-| POS header stock count by active unit | `tests/Feature/Sales/PosStockAndTenderTest.php` |
+| POS header stock count and hiding already-selected products from search | `tests/Feature/Sales/PosStockAndTenderTest.php` |
 | Accessory delete/archive, stock write-off, reserved-stock refusal, journals | `tests/Feature/Inventory/AccessoryDeletionTest.php` |
 | Reports, date/group filters, branch scope and permission | `tests/Feature/Reports/ReportIndexTest.php` |
 
@@ -304,3 +304,4 @@ Track progress by appending to section 8, not by editing historical claims.
 | 2026-11-20 | QA fixes: money parser accepts `5.`/`.5`/`+5`; global-vs-unit document numbers and sequence scope concurrency; collection allocates oldest overdue schedule across invoices; salary snapshots refresh after backdated rates and can finalize without a record; expense render permission; delivery shop classification/deposit permissions/stale-handoff reset; exchange IMEI normalization/secondary-only; delivery/schedule date guards. |
 | 2026-12-01 | Added guarded single/bulk delete for mistaken phone stock and unused catalog products with journal reversal, audits and permission gates; added the available-phone counter to the POS header. Also made test sessions PHP 8.6-safe. |
 | 2026-12-02 | Added accessory "Delete" archive/write-off on the Accessories stock page, plus a full Reports workspace (overview, sales, purchases, customer dues, expenses, collections, supplier payments, stock valuation) with day/month/year grouping, custom ranges and print. 275 tests / 1,737 assertions. |
+| 2026-12-02 | POS search now excludes products already on the invoice (and the scanned-phone fallback), so searching again cannot re-offer a selected phone/accessory. 276 tests / 1,741 assertions. |

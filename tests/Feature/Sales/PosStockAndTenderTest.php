@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Sales;
 
+use App\Domain\Inventory\AccessoryStockService;
 use App\Domain\Reporting\PosStockSummary;
 use App\Domain\Sales\SaleService;
 use App\Domain\Transfers\PosUnitTransferService;
+use App\Enums\AccessoryMovementReason;
 use App\Livewire\Pos\PosTerminal;
 use App\Models\SerializedUnit;
 use App\Models\Setting;
@@ -90,6 +92,28 @@ class PosStockAndTenderTest extends TestCase
 
         Livewire::actingAs($owner)->test(PosTerminal::class)
             ->assertSeeHtml('<strong>1</strong> phones in stock');
+    }
+
+    public function test_selected_products_are_removed_from_later_search_results(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id, $this->unitTwo->id]);
+        $this->actingAs($owner);
+        $variant = $this->phoneVariant();
+        $selected = $this->addPhoneToStock($owner, $this->unitOne, $variant, $this->validImei(1210));
+        $remaining = $this->addPhoneToStock($owner, $this->unitOne, $variant, $this->validImei(1211));
+
+        $component = Livewire::actingAs($owner)->test(PosTerminal::class)->call('addPhone', $selected->id);
+        $component->set('phoneSearch', $this->validImei(1210))
+            ->assertViewHas('phoneResults', fn ($results) => $results->isEmpty())
+            ->assertViewHas('searchIdentity', null);
+
+        $component->set('phoneSearch', 'iPhone 13')
+            ->assertViewHas('phoneResults', fn ($results) => $results->pluck('id')->all() === [$remaining->id]);
+
+        $accessory = $this->accessoryVariant();
+        app(AccessoryStockService::class)->receive($this->unitOne->id, $accessory->id, 2, '1000', AccessoryMovementReason::AdjustmentIn, $owner, null, 'Test stock');
+        $component->call('addAccessory', $accessory->id)->set('phoneSearch', $accessory->sku)
+            ->assertViewHas('accessoryResults', fn ($results) => $results->isEmpty());
     }
 
     public function test_sold_transferred_phone_and_inaccessible_units_are_excluded(): void

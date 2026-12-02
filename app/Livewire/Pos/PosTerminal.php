@@ -584,6 +584,24 @@ class PosTerminal extends Component
         $this->resetErrorBag();
     }
 
+    /** @return list<int> */
+    private function cartPhoneIds(): array
+    {
+        return array_values(array_map(
+            fn ($line): int => (int) $line['reference_id'],
+            array_filter($this->lines, fn ($line): bool => $line['line_type'] === 'PHONE'),
+        ));
+    }
+
+    /** @return list<int> */
+    private function cartAccessoryIds(): array
+    {
+        return array_values(array_map(
+            fn ($line): int => (int) $line['reference_id'],
+            array_filter($this->lines, fn ($line): bool => $line['line_type'] === 'ACCESSORY'),
+        ));
+    }
+
     public function addPhone(int $serializedUnitId): void
     {
         $this->authorize('pos.sell');
@@ -1016,6 +1034,7 @@ class PosTerminal extends Component
                 ->whereHas('activeCycle')
                 ->where('current_custody', Custody::InUnit->value)
                 ->where('sellability_status', Sellability::Available->value)
+                ->whereNotIn('id', $this->cartPhoneIds())
                 ->where(fn ($query) => $query
                     ->where('primary_imei', 'like', $term)
                     ->orWhere('secondary_imei', 'like', $term)
@@ -1034,6 +1053,7 @@ class PosTerminal extends Component
                 ->with(['variant.product.brand'])
                 ->where('business_unit_id', $unit->getKey())
                 ->whereRaw('(qty_on_hand - qty_reserved) > 0')
+                ->whereNotIn('product_variant_id', $this->cartAccessoryIds())
                 ->whereHas('variant', fn ($variant) => $variant
                     ->where('sku', 'like', $term)
                     ->orWhereHas('product', fn ($product) => $product->where('name', 'like', $term)
@@ -1075,7 +1095,7 @@ class PosTerminal extends Component
         $activeExactMethod = count($this->payments) === 1 && ! $totals['due']->isPositive() && $totals['paid']->equals($totals['total']) ? ($this->payments[0]['method'] ?? null) : null;
 
         $searchIdentity = trim($this->phoneSearch) !== '' ? app(SerialIdentityService::class)->findByImei($this->phoneSearch) : null;
-        if ($searchIdentity && ! auth()->user()->can('view', $searchIdentity)) {
+        if ($searchIdentity && (! auth()->user()->can('view', $searchIdentity) || in_array((int) $searchIdentity->id, $this->cartPhoneIds(), true))) {
             $searchIdentity = null;
         }
 
@@ -1084,6 +1104,7 @@ class PosTerminal extends Component
             $term = '%'.trim($this->phoneSearch).'%';
             $deliveryResults = ExternalDelivery::with(['customer', 'phone.variant.product.brand', 'sale'])
                 ->where('business_unit_id', $unit->id)
+                ->whereNotIn('serialized_unit_id', $this->cartPhoneIds())
                 ->where(fn ($q) => $q->where('status', 'OUT')->orWhere(fn ($q) => $q->where('status', 'SOLD')->whereHas('sale', fn ($q) => $q->where('due_total', '>', 0))))
                 ->where(fn ($q) => $q->whereHas('customer', fn ($q) => $q->where('name', 'like', $term)->orWhere('phone', 'like', $term))
                     ->orWhereHas('phone', fn ($q) => $q->where('primary_imei', 'like', $term)->orWhere('secondary_imei', 'like', $term)
