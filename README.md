@@ -32,6 +32,7 @@ A production-oriented Laravel application for a single or multi-branch mobile ha
 - **POS stock counter** — the POS header shows how many available phones are in the active unit.
 - **Reports workspace** — sidebar Reports page with day/month/year grouping, today/week/month/year/custom ranges, sales/purchases/dues/expenses/collections/supplier payments/stock valuation and a print button.
 - **Accessory removal** — Accessories stock has a Delete action that writes off remaining stock and archives the item while retaining purchase/sale history.
+- **Invoice correction** — an owner/manager can correct a posted invoice's prices, discounts, customer and note; the invoice number is kept, stock/payments stay untouched and the accounting difference is posted with an audit trail.
 - **Roles, units, staff, settings, audit log** — owner/manager/cashier/staff with server-side permissions and unit scope.
 - **Bilingual shell** — English + Bangla navigation/common labels; full translation is a later phase.
 

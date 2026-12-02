@@ -173,6 +173,7 @@ It warns when the default password is still in use. The owner must change it imm
 | ImportBatch | create/commit | `inventory.import`; commit additionally requires `purchase.approve` |
 | BusinessUnit | view/update | `unit.view` + access / `settings.manage` |
 | Sale | view/print | `invoice.view`/`invoice.print` + invoice unit access |
+| | update | `sale.cancel` + invoice unit; only posted, non-exchange/non-installment/non-deposit invoices; prices/discounts/customer/note |
 | Customer | view/create/update | `customer.view` / `customer.edit`; delete always false |
 
 ---

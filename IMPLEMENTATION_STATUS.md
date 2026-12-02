@@ -3,7 +3,7 @@
 **Last updated:** 2 December 2026
 **Repository:** `mobile-shop-erp/`
 **Current stage:** Phase 0 complete · Phase 1 complete · Phase 2 core complete · Phase 3 partial (installments/reminders) · Phase 4 partial (exchange/temporary delivery/repair desk) · Phase 5 partial (expenses/salary) · Phase 6 partial (profit sheet/POS counter views)
-**Test status:** `php artisan test` → **276 passed, 1,741 assertions** (SQLite in-memory)
+**Test status:** `php artisan test` → **281 passed, 1,768 assertions** (SQLite in-memory)
 
 > This file is the single source of truth for progress. Update it at the end of every working session before handing off. Never mark an item done here unless the migration, service, authorization, UI and test exist and were run.
 
@@ -34,7 +34,7 @@ Installed but unused packages: `laravel/sail` (not used), `laravel/breeze` (dev-
 ### 2.1 Phase 0 — foundation
 
 - [x] Laravel 12 scaffold, package compatibility verified, `.env.example` documented.
-- [x] 32 migrations creating 58 tables (including Laravel auth/cache/job tables and spatie tables).
+- [x] 33 migrations creating 58 tables (including Laravel auth/cache/job tables and spatie tables).
 - [x] Business units with codes/names/timezone; user↔unit pivot; default unit.
 - [x] Users with active/locked state, rank-free unit access, locale, last-login metadata.
 - [x] Staff profiles (code, designation, join date, salary config fields ready for Phase 5).
@@ -124,6 +124,7 @@ Installed but unused packages: `laravel/sail` (not used), `laravel/breeze` (dev-
 - [x] **POS header stock counter:** the active unit badge now shows the number of available phones (in-unit, sellable, open cycle) and refreshes after stock moves/sales.
 - [x] **Accessories stock Delete:** removes an accessory from the active list, writes off remaining on-hand quantity with a stock/journal movement, refuses reserved stock, and keeps purchase/sale history. Products are archived inside the catalog rather than destroying financial history.
 - [x] **Reports:** branch-scoped `/reports` page with day/month/year grouping and today/week/month/last-month/year/custom ranges. Covers overview, sales, purchases, customer dues, expenses, collections, supplier payments and current stock valuation; print/PDF button included.
+- [x] **Invoice correction:** `/invoices/{sale}/edit` lets an authorized owner/manager correct line prices, line discounts, invoice discount, customer and note on a posted invoice. It keeps the invoice number, stock/items/payments/schedules unchanged, posts a balanced revenue/receivable adjustment, refuses a total below the paid amount, and records old/new values in the audit log.
 
 ### 2.9 Route map delivered
 
@@ -132,6 +133,7 @@ Installed but unused packages: `laravel/sail` (not used), `laravel/breeze` (dev-
 | `/dashboard` | `Dashboard` | auth + active |
 | `/pos` | `PosTerminal` | `pos.sell` + unit access |
 | `/sales` | `SalesIndex` | `invoice.view` + unit |
+| `/invoices/{sale}/edit` | `EditInvoice` | `sale.cancel` (`sale.update` policy) + invoice unit |
 | `/invoices/{sale}` | `InvoiceController` | `invoice.view` + invoice unit |
 | `/customers` | `CustomerIndex` | `customer.view` (mutations `customer.edit`, collections `payment.collect`) |
 | `/inventory` | `InventoryGrid` | `inventory.view` + unit |
@@ -163,7 +165,7 @@ php artisan migrate:fresh --seed
 # 2026_01_... all migrations DONE, Permission/BusinessUnit/AdminUser seeders DONE
 
 php artisan test
-# Tests: 276 passed (1,741 assertions), Duration ~32s
+# Tests: 281 passed (1,768 assertions), Duration ~33s
 
 npm install --cache /tmp/mserp-npm-cache
 npm run build
@@ -206,6 +208,7 @@ Verified test coverage by area:
 | POS header stock count and hiding already-selected products from search | `tests/Feature/Sales/PosStockAndTenderTest.php` |
 | Accessory delete/archive, stock write-off, reserved-stock refusal, journals | `tests/Feature/Inventory/AccessoryDeletionTest.php` |
 | Reports, date/group filters, branch scope and permission | `tests/Feature/Reports/ReportIndexTest.php` |
+| Invoice correction, adjustment journal, paid-floor refusal, schedule/cashier blocking | `tests/Feature/Sales/InvoiceCorrectionTest.php` |
 
 **Authenticated HTTP smoke test (1 Dec 2026):** fresh isolated SQLite database migrated/seeded from zero; owner routes `/dashboard`, `/pos`, `/sales`, `/customers`, `/inventory`, `/inventory/new`, `/inventory/bulk-entry`, `/purchases`, `/purchases/create`, `/catalog`, `/purchase-lots`, `/suppliers`, `/imports/phones`, `/staff`, `/settings`, `/profile`, `/payment-reminders`, `/staff-salary`, `/invoice-preview`, `/invoices/1` all returned HTTP 200. The POS rendered its live "phones in stock" counter; inventory and catalog rendered their Delete actions. Role checks: cashier 200 on POS/sales/customers/inventory and 403 on purchases/catalog/staff/settings; staff 200 on inventory/intake and 403 on POS/sales/purchases. Demo ledger debits = credits (490,500.00) with zero unbalanced entries; ledger handset/accessory balances equal stock value.
 
@@ -306,3 +309,4 @@ Track progress by appending to section 8, not by editing historical claims.
 | 2026-12-02 | Added accessory "Delete" archive/write-off on the Accessories stock page, plus a full Reports workspace (overview, sales, purchases, customer dues, expenses, collections, supplier payments, stock valuation) with day/month/year grouping, custom ranges and print. 275 tests / 1,737 assertions. |
 | 2026-12-02 | POS search now excludes products already on the invoice (and the scanned-phone fallback), so searching again cannot re-offer a selected phone/accessory. 276 tests / 1,741 assertions. |
 | 2026-12-02 | Product sticker print layout now uses a compact two-column detail grid, smaller barcode/type, two-line name clamping and denser spacing so long labels fit the configured mm size instead of being clipped. |
+| 2026-12-02 | Added posted-invoice correction for price, line/invoice discount, customer and note. Uses an adjustment journal, keeps invoice number/stock/payments, rejects totals below paid, hides the action for exchange/installment/deposit invoices and audits every edit. 281 tests / 1,768 assertions. |

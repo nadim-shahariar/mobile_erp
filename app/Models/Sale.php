@@ -33,6 +33,9 @@ class Sale extends Model
         'due_total',
         'notes',
         'posted_at',
+        'edited_at',
+        'edited_by',
+        'edit_count',
         'created_by',
         'journal_entry_id',
         'idempotency_key',
@@ -55,6 +58,8 @@ class Sale extends Model
             'paid_total' => 'decimal:2',
             'due_total' => 'decimal:2',
             'posted_at' => 'datetime',
+            'edited_at' => 'datetime',
+            'edit_count' => 'integer',
         ];
     }
 

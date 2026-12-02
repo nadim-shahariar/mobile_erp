@@ -577,6 +577,9 @@ php artisan migrate:status
 | 28 | `2026_11_20_000014_create_purchase_lots_and_supplier_payments` | purchase_lots, purchase_lot_lines, supplier_payments |
 | 29 | `2026_11_20_000015_add_transfer_return_reference` | stock_transfers.return_of_transfer_id |
 | 30 | `2026_11_20_000016_create_phone_repairs` | phone_repairs |
+| 31 | `2026_11_29_000017_link_salary_staff_to_login` | staff_members.user_id + per-unit unique |
+| 32 | `2026_11_29_000018_add_lot_asking_price` | purchase_lot_lines.expected_selling_price |
+| 33 | `2026_12_02_000019_add_correction_fields_to_sales` | sales.edited_at, edited_by, edit_count |
 
 Future phases append migrations only; Phase 0/1 tables are not rewritten.
 

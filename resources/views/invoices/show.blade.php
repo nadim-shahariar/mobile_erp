@@ -70,9 +70,11 @@
 <div class="toolbar no-print">
     <a href="{{ $isPreview ? route('settings.index') : route('sales.index') }}">{{ $isPreview ? 'Back to Settings' : 'Invoices' }}</a>
     @if ($isPreview)<p class="preview-note">Sample preview only - no sale has been created.</p>@endif
-    <div>@if (! $isPreview)<a href="{{ route('pos.index') }}">New sale</a>@endif
+    @if (! $isPreview && $sale->edited_at)<p class="preview-note">Corrected {{ $sale->edited_at->timezone(config('erp.timezone'))->format('d M Y, h:i A') }} · edit #{{ $sale->edit_count }}. Old and new values are in the audit log.</p>@endif
+    <div class="flex flex-wrap items-center gap-2">@if (! $isPreview)@can('update', $sale)@if($sale->paymentSchedules->isEmpty() && ! $sale->exchange && ! $sale->externalDelivery && (float) $sale->emi_charge === 0.0 && (float) $sale->trade_in_credit === 0.0 && (float) $sale->deposit_credit === 0.0)<a href="{{ route('invoices.edit', $sale) }}">Edit invoice</a>@endif @endcan<a href="{{ route('pos.index') }}">New sale</a>@endif
     @if ($isPreview || auth()->user()->can('print', $sale))<button type="button" onclick="window.print()">Print / Save PDF</button>@endif</div>
 </div>
+@if (session('success'))<p class="no-print" style="max-width:820px;margin:0 auto 12px;padding:10px 14px;background:#ecfdf5;color:#166534;border:1px solid #bbf7d0;border-radius:7px">{{ session('success') }}</p>@endif
 <main class="memo">
     <header class="memo-header">
         <div class="brand">@if ($logoUrl)<img src="{{ $logoUrl }}" alt="{{ $company['name'] }} logo">@else<p class="brand-name">{{ $company['name'] }}</p>@endif
