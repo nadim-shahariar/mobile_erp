@@ -6,6 +6,7 @@ namespace Tests\Feature\Sales;
 
 use App\Domain\Inventory\AccessoryStockService;
 use App\Domain\Sales\SaleService;
+use App\Domain\Sales\SaleVoidService;
 use App\Enums\AccessoryMovementReason;
 use App\Enums\Custody;
 use App\Enums\SaleStatus;
@@ -73,6 +74,27 @@ class InvoiceVoidTest extends TestCase
         $this->assertEqualsWithDelta(0.0, JournalEntry::all()->sum(fn (JournalEntry $entry) => abs((float) $entry->totalDebit() - (float) $entry->totalCredit())), 0.001);
         $this->assertDatabaseHas('audit_logs', ['event' => 'sale.voided', 'auditable_id' => $sale->id]);
         $this->assertSame(0, Purchase::count());
+    }
+
+    public function test_due_schedule_invoice_can_be_voided_without_a_customer_collection(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $customer = Customer::create(['name' => 'Void Due Customer', 'phone' => '01700000203', 'type' => 'PERSON', 'is_active' => true]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(2604), '50000');
+        $sale = app(SaleService::class)->post([
+            'business_unit_id' => $this->unitOne->id,
+            'customer_id' => $customer->id,
+            'items' => [['line_type' => 'PHONE', 'serialized_unit_id' => $phone->id, 'unit_price' => '60000']],
+            'payments' => [],
+            'repayment_plan' => ['type' => 'DUE', 'first_date' => now()->addMonth()->toDateString()],
+        ], $owner);
+
+        $this->actingAs($owner)->get(route('invoices.show', $sale))->assertOk()->assertSee('Edit invoice')->assertSee('Delete / void');
+        app(SaleVoidService::class)->void($sale, $owner, 'Test void');
+
+        $this->assertSame(SaleStatus::Voided, $sale->refresh()->status);
+        $this->assertTrue($phone->refresh()->isSellable());
+        $this->assertSame('0.00', $sale->due_total);
     }
 
     public function test_cashier_cannot_delete_an_invoice(): void

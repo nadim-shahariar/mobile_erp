@@ -45,7 +45,10 @@ final class SaleVoidService
             return 'Only a posted invoice can be deleted/voided.';
         }
 
-        if ($sale->exchange()->exists() || $sale->externalDelivery()->exists() || $sale->paymentSchedules()->exists() || Money::of((string) $sale->emi_charge)->isPositive()) {
+        $schedules = $sale->paymentSchedules()->get();
+        $dueOnlySchedule = $schedules->count() <= 1 && $schedules->every(fn ($schedule) => $schedule->type === 'DUE');
+
+        if ($sale->exchange()->exists() || $sale->externalDelivery()->exists() || ($schedules->isNotEmpty() && ! $dueOnlySchedule) || Money::of((string) $sale->emi_charge)->isPositive()) {
             return 'This invoice has an exchange, delivery, installment or EMI settlement and must be reversed through that workflow.';
         }
 
@@ -132,7 +135,11 @@ final class SaleVoidService
             }
 
             $old = $locked->only(['status', 'grand_total', 'paid_total', 'due_total']);
-            $locked->forceFill(['status' => SaleStatus::Voided])->save();
+            $locked->forceFill([
+                'status' => SaleStatus::Voided,
+                'due_total' => '0.00',
+                'paid_total' => '0.00',
+            ])->save();
 
             AuditLogger::record('sale.voided', $locked, $old, ['status' => SaleStatus::Voided->value, 'reason' => $reason], $reason ?? 'Invoice deleted/voided by user', $unitId, $actor);
 

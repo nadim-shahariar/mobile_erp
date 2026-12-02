@@ -35,6 +35,7 @@ A production-oriented Laravel application for a single or multi-branch mobile ha
 - **Invoice correction** — an owner/manager can correct a posted invoice's prices, discounts, reference buying price, customer and note; the invoice number is kept, stock/payments stay untouched and the accounting difference is posted with an audit trail.
 - **Invoice delete/void** — eligible posted invoices can be deleted/voided from the sales list or invoice screen; phone cycles and accessory stock return, journals/tenders reverse, and the VOIDED record remains for audit.
 - **POS line price editor** — every sale line has Edit for sale price and a display-only reference buying price; the reference price never creates a purchase or supplier payable.
+- **Safer tendering** — due sales ask for confirmation, a customer is required, selecting a payment method fills an empty tender with the remainder, and split rows prefill the unallocated balance.
 - **Roles, units, staff, settings, audit log** — owner/manager/cashier/staff with server-side permissions and unit scope.
 - **Bilingual shell** — English + Bangla navigation/common labels; full translation is a later phase.
 

@@ -88,6 +88,32 @@ class InvoiceCorrectionTest extends TestCase
         $this->assertSame('25000.00', $sale->due_total);
     }
 
+    public function test_due_schedule_invoice_can_be_corrected_and_schedule_balance_follows(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $customer = Customer::create(['name' => 'Due Schedule Customer', 'phone' => '01700000103', 'type' => 'PERSON', 'is_active' => true]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(2503), '50000');
+        $sale = app(SaleService::class)->post([
+            'business_unit_id' => $this->unitOne->id,
+            'customer_id' => $customer->id,
+            'items' => [['line_type' => 'PHONE', 'serialized_unit_id' => $phone->id, 'unit_price' => '60000']],
+            'payments' => [['method' => 'CASH', 'amount' => '30000']],
+            'repayment_plan' => ['type' => 'DUE', 'first_date' => now()->addMonth()->toDateString()],
+        ], $owner);
+        $line = $sale->items->sole();
+        $this->assertSame('30000.00', $sale->paymentSchedules()->sole()->amount);
+
+        Livewire::actingAs($owner)->test(EditInvoice::class, ['sale' => $sale])
+            ->set("lines.{$line->id}.unit_price", '55000')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('55000.00', $sale->refresh()->grand_total);
+        $this->assertSame('25000.00', $sale->due_total);
+        $this->assertSame('25000.00', $sale->paymentSchedules()->sole()->amount);
+        $this->assertSame(1, $sale->edit_count);
+    }
+
     public function test_correction_below_paid_amount_is_rejected_and_leaves_invoice_unchanged(): void
     {
         $sale = $this->cashSale();

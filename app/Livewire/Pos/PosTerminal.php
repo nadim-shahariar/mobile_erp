@@ -799,7 +799,47 @@ class PosTerminal extends Component
 
     public function addPayment(): void
     {
-        $this->payments[] = ['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => ''];
+        $remaining = $this->remainingToTender();
+        $this->payments[] = ['method' => PaymentMethod::Cash->value, 'amount' => $remaining->isPositive() ? $remaining->amount : '', 'reference' => ''];
+    }
+
+    public function selectPaymentMethod(int $index, string $method): void
+    {
+        if (! isset($this->payments[$index])) {
+            return;
+        }
+
+        $this->payments[$index]['method'] = $method;
+        $amount = (string) ($this->payments[$index]['amount'] ?? '');
+
+        if ($amount === '' || (float) $amount <= 0) {
+            $remaining = $this->remainingToTender($index);
+
+            if ($remaining->isPositive()) {
+                $this->payments[$index]['amount'] = $remaining->amount;
+            }
+        }
+    }
+
+    private function remainingToTender(?int $ignoreIndex = null): Money
+    {
+        $paid = Money::zero();
+
+        foreach ($this->payments as $index => $payment) {
+            if ($ignoreIndex !== null && (int) $index === $ignoreIndex) {
+                continue;
+            }
+
+            $amount = (string) ($payment['amount'] ?? '');
+
+            if (is_numeric($amount)) {
+                $paid = $paid->add($amount);
+            }
+        }
+
+        $remaining = $this->totals()['total']->sub($paid);
+
+        return $remaining->isPositive() ? $remaining : Money::zero();
     }
 
     public function removePayment(int $index): void

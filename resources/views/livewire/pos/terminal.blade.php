@@ -210,7 +210,7 @@
                 @foreach ($payments as $index => $payment)
                     <div class="rounded-lg border border-slate-200 p-2" wire:key="payment-{{ $paymentVersion }}-{{ $index }}">
                         <div class="grid grid-cols-[minmax(0,1fr)_80px_auto] gap-1.5">
-                            <select wire:model.live="payments.{{ $index }}.method" class="min-w-0 w-full rounded border-slate-300 py-1 text-xs focus:border-indigo-500 focus:ring-indigo-500" aria-label="Payment method">
+                            <select wire:model.live="payments.{{ $index }}.method" wire:change="selectPaymentMethod({{ $index }}, $event.target.value)" class="min-w-0 w-full rounded border-slate-300 py-1 text-xs focus:border-indigo-500 focus:ring-indigo-500" aria-label="Payment method">
                                 @foreach ($paymentMethods as $method)
                                     <option value="{{ $method->value }}">{{ $method->label() }}</option>
                                 @endforeach
@@ -268,7 +268,7 @@
             @endif
 
             @if($sellingPriceWarnings !== [])<p role="alert" class="mt-3 rounded-lg bg-rose-50 p-3 text-xs font-semibold text-rose-700">Selling price is below total cost for one or more products. Increase the price or reduce discounts before posting.</p>@endif
-            <button type="button" wire:click="complete" wire:loading.attr="disabled" @disabled($lines === [] || $sellingPriceWarnings !== []) class="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+            <button type="button" wire:click="complete" wire:loading.attr="disabled" @if($totals['due']->isPositive()) wire:confirm="This is a due sale of {{ $currency }}{{ number_format((float) $totals['due']->amount, 2) }}. The customer will owe this balance. Accept to post the sale." @endif @disabled($lines === [] || $sellingPriceWarnings !== [] || ($totals['due']->isPositive() && ! $selectedCustomer)) class="mt-3 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300">
                 <span wire:loading.remove wire:target="complete">{{ $exchangeEnabled ? 'Post exchange' : 'Post sale' }} · {{ $currency }}{{ number_format((float) $totals['total']->amount, 2) }}</span>
                 <span wire:loading wire:target="complete">Posting…</span>
             </button>

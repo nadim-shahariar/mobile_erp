@@ -51,7 +51,10 @@ final class SaleCorrectionService
                 throw DomainRuleViolationException::message('Exchange and shop/person delivery invoices must be corrected through their settlement workflow.', ['sale' => 'This invoice has a linked settlement.']);
             }
 
-            if ($locked->paymentSchedules()->exists() || Money::of((string) $locked->emi_charge)->isPositive()) {
+            $schedules = $locked->paymentSchedules()->get();
+            $dueOnlySchedule = $schedules->count() <= 1 && $schedules->every(fn ($schedule) => $schedule->type === 'DUE');
+
+            if (($schedules->isNotEmpty() && ! $dueOnlySchedule) || Money::of((string) $locked->emi_charge)->isPositive()) {
                 throw DomainRuleViolationException::message('Installment invoices cannot be edited here. Rebuild the installment schedule through the payment workflow.', ['sale' => 'This invoice has an installment schedule.']);
             }
 
@@ -160,6 +163,11 @@ final class SaleCorrectionService
                 'edited_by' => $actor->getKey(),
                 'edit_count' => $nextEditCount,
             ])->save();
+
+            if ($dueOnlySchedule && $schedules->first() !== null) {
+                $schedule = $schedules->first();
+                $schedule->update(['amount' => Money::of((string) $schedule->paid_amount)->add($newDue)->amount]);
+            }
 
             $delta = $newGrand->sub($oldGrand);
 

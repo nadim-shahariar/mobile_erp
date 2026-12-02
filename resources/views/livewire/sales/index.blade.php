@@ -54,7 +54,7 @@
                             <td class="px-4 py-2.5 text-right">
                                 <div class="flex flex-wrap items-center justify-end gap-1">
                                     <a href="{{ route('invoices.show', $sale) }}" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Invoice</a>
-                                    @php($manageable = $sale->status === \App\Enums\SaleStatus::Posted && $sale->paymentSchedules->isEmpty() && ! $sale->exchange && ! $sale->externalDelivery && (float) $sale->emi_charge === 0.0 && (float) $sale->trade_in_credit === 0.0 && (float) $sale->deposit_credit === 0.0)
+                                    @php($manageable = $sale->status === \App\Enums\SaleStatus::Posted && $sale->paymentSchedules->count() <= 1 && $sale->paymentSchedules->every(fn ($schedule) => $schedule->type === 'DUE') && ! $sale->exchange && ! $sale->externalDelivery && (float) $sale->emi_charge === 0.0 && (float) $sale->trade_in_credit === 0.0 && (float) $sale->deposit_credit === 0.0)
                                     @can('update', $sale)@if($manageable)
                                         <a href="{{ route('invoices.edit', $sale) }}" class="rounded border border-indigo-300 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50">Edit</a>
                                         <button type="button" wire:click="deleteSale({{ $sale->id }})" wire:confirm="Delete/void invoice {{ $sale->invoice_no }}? Stock will be restored, recorded cash/bank reversed and the invoice hidden from the active list. Audit history is kept." class="rounded border border-rose-300 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50">Delete</button>

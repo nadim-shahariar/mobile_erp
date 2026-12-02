@@ -5,7 +5,7 @@
     $terms = array_filter(preg_split('/\r\n|\n|\r/', str_replace('{shop_name}', $company['name'], $design['terms'] ?? '')));
     $symbol = $currency;
     $logoUrl = filled($company['logo_path'] ?? null) ? route('branding.logo', ['v' => substr(hash('sha256', $company['logo_path']), 0, 12)]) : null;
-    $manageable = ! $isPreview && $sale->status === \App\Enums\SaleStatus::Posted && $sale->paymentSchedules->isEmpty() && ! $sale->exchange && ! $sale->externalDelivery && (float) $sale->emi_charge === 0.0 && (float) $sale->trade_in_credit === 0.0 && (float) $sale->deposit_credit === 0.0;
+    $manageable = ! $isPreview && $sale->status === \App\Enums\SaleStatus::Posted && $sale->paymentSchedules->count() <= 1 && $sale->paymentSchedules->every(fn ($schedule) => $schedule->type === 'DUE') && ! $sale->exchange && ! $sale->externalDelivery && (float) $sale->emi_charge === 0.0 && (float) $sale->trade_in_credit === 0.0 && (float) $sale->deposit_credit === 0.0;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">

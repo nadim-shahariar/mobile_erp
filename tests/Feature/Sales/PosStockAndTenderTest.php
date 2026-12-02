@@ -43,6 +43,25 @@ class PosStockAndTenderTest extends TestCase
         $form->set('payments.0.amount', '3000')->assertViewHas('activeExactMethod', null)->call('addPayment')->set('payments.1.method', 'BKASH')->set('payments.1.amount', '7000')->assertViewHas('activeExactMethod', null);
     }
 
+    public function test_split_payment_fills_the_remaining_amount_and_bank_selection_fills_an_empty_tender(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(1213), '5000');
+        $form = Livewire::actingAs($owner)->test(PosTerminal::class)
+            ->call('addPhone', $phone->id)
+            ->set('lines.0.unit_price', '10000')
+            ->set('payments.0.amount', '3000')
+            ->call('addPayment')
+            ->assertSet('payments.1.amount', '7000.00');
+
+        Livewire::actingAs($owner)->test(PosTerminal::class)
+            ->call('addPhone', $phone->id)
+            ->set('lines.0.unit_price', '10000')
+            ->call('selectPaymentMethod', 0, 'BANK_TRANSFER')
+            ->assertSet('payments.0.amount', '10000.00')
+            ->assertSet('payments.0.method', 'BANK_TRANSFER');
+    }
+
     public function test_exact_payment_after_emi_uses_cash_price_and_clears_installment_terms(): void
     {
         $owner = $this->staff('owner', [$this->unitTwo->id]);
