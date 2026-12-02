@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Sales;
 
+use App\Domain\Sales\SaleVoidService;
+use App\Enums\SaleStatus;
+use App\Exceptions\ErpException;
 use App\Models\BusinessUnit;
 use App\Models\Sale;
 use App\Models\Setting;
@@ -31,6 +34,9 @@ class SalesIndex extends Component
     #[Url]
     public string $to = '';
 
+    #[Url]
+    public bool $showVoided = false;
+
     public function mount(): void
     {
         $this->authorize('viewAny', Sale::class);
@@ -44,15 +50,32 @@ class SalesIndex extends Component
         $this->resetPage();
     }
 
+    public function deleteSale(int $saleId, SaleVoidService $voids): void
+    {
+        $sale = Sale::query()->whereIn('business_unit_id', auth()->user()->accessibleUnitIds())->findOrFail($saleId);
+        $this->authorize('update', $sale);
+
+        try {
+            $voids->void($sale, auth()->user(), 'Deleted from the invoice list');
+        } catch (ErpException $exception) {
+            $this->addError('delete', $exception->getMessage());
+
+            return;
+        }
+
+        session()->flash('success', 'Invoice '.$sale->invoice_no.' deleted/voided. Stock was restored and the journals reversed. The record remains in audit history.');
+    }
+
     public function render(): View
     {
         $user = auth()->user();
         $unitIds = $user->accessibleUnitIds();
 
         $query = Sale::query()
-            ->with(['customer', 'businessUnit'])
+            ->with(['customer', 'businessUnit', 'paymentSchedules', 'exchange', 'externalDelivery'])
             ->withCount('items')
-            ->whereIn('business_unit_id', $unitIds);
+            ->whereIn('business_unit_id', $unitIds)
+            ->when(! $this->showVoided, fn ($query) => $query->where('status', SaleStatus::Posted->value));
 
         if ($this->unitFilter !== 'all') {
             $query->where('business_unit_id', (int) $this->unitFilter);

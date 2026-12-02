@@ -8,8 +8,11 @@ use App\Domain\Sales\SaleService;
 use App\Domain\Transfers\PosUnitTransferService;
 use App\Enums\AccessoryMovementReason;
 use App\Livewire\Pos\PosTerminal;
+use App\Models\Purchase;
+use App\Models\Sale;
 use App\Models\SerializedUnit;
 use App\Models\Setting;
+use App\Models\SupplierPayment;
 use App\Support\UnitContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -92,6 +95,31 @@ class PosStockAndTenderTest extends TestCase
 
         Livewire::actingAs($owner)->test(PosTerminal::class)
             ->assertSeeHtml('<strong>1</strong> phones in stock');
+    }
+
+    public function test_pos_line_editor_changes_sale_and_reference_price_without_a_supplier_purchase(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(1212), '50000');
+        $component = Livewire::actingAs($owner)->test(PosTerminal::class)->call('addPhone', $phone->id)
+            ->call('openLineEditor', 0)
+            ->set('editSalePrice', '62000')
+            ->set('editReferenceBuyPrice', '45000')
+            ->call('saveLineEditor')
+            ->assertHasNoErrors()
+            ->assertSet('lines.0.reference_buy_price', '45000.00')
+            ->call('setExactPayment', 'CASH')
+            ->call('complete')
+            ->assertHasNoErrors();
+
+        $sale = Sale::sole();
+        $item = $sale->items()->sole();
+        $this->assertSame('62000.00', $item->unit_price);
+        $this->assertSame('45000.00', $item->reference_buy_price);
+        $this->assertSame('50000.00', $item->unit_cost);
+        $this->assertSame(0, Purchase::count());
+        $this->assertSame(0, SupplierPayment::count());
+        $this->assertSame('62000.00', $sale->grand_total);
     }
 
     public function test_selected_products_are_removed_from_later_search_results(): void

@@ -10,12 +10,13 @@
     <form wire:submit="save" class="space-y-4">
         <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             <p class="font-semibold">What can be corrected here</p>
-            <p class="mt-1">Line prices, line discounts, invoice discount, customer and invoice note. Phones/accessories, quantities, payments and installment schedules are not changed. The invoice keeps its number and an audit trail of the old and new values.</p>
+            <p class="mt-1">Line prices, line discounts, reference buying price, invoice discount, customer and invoice note. Phones/accessories, quantities, payments and installment schedules are not changed. The invoice keeps its number and an audit trail of the old and new values.</p>
+            <p class="mt-1">The reference buying price is display-only; it never changes the real inventory cost, supplier purchase, payable or accounting.</p>
         </div>
 
         <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table class="w-full min-w-[760px] text-left text-sm">
-                <thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="p-3">Item</th><th class="p-3 text-right">Qty</th><th class="p-3 text-right">Unit price</th><th class="p-3 text-right">Line discount</th><th class="p-3 text-right">Line total</th></tr></thead>
+                <thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="p-3">Item</th><th class="p-3 text-right">Qty</th><th class="p-3 text-right">Unit price</th><th class="p-3 text-right">Line discount</th><th class="p-3 text-right">Reference buy</th><th class="p-3 text-right">Line total</th></tr></thead>
                 <tbody>
                     @foreach ($lines as $id => $line)
                         <tr class="border-t border-slate-100">
@@ -23,6 +24,7 @@
                             <td class="p-3 text-right">{{ $line['quantity'] }}</td>
                             <td class="p-3"><input type="text" inputmode="decimal" wire:model.live="lines.{{ $id }}.unit_price" class="w-28 rounded-lg border-slate-300 text-right text-sm">@error("lines.{$id}.unit_price")<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror</td>
                             <td class="p-3"><input type="text" inputmode="decimal" wire:model.live="lines.{{ $id }}.discount" class="w-28 rounded-lg border-slate-300 text-right text-sm">@error("lines.{$id}.discount")<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror</td>
+                            <td class="p-3"><input type="text" inputmode="decimal" wire:model.live="lines.{{ $id }}.reference_buy_price" placeholder="display only" class="w-28 rounded-lg border-slate-300 text-right text-sm">@error("lines.{$id}.reference_buy_price")<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror</td>
                             <td class="p-3 text-right tabular-nums">{{ $currency }}{{ \App\Support\Money::of($line['unit_price'])->mul((int) $line['quantity'])->sub($line['discount'])->formatted() }}</td>
                         </tr>
                     @endforeach

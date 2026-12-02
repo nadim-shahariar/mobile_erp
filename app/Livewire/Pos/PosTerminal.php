@@ -162,6 +162,57 @@ class PosTerminal extends Component
 
     public bool $labelsOpen = false;
 
+    public ?int $editingLineIndex = null;
+
+    public string $editSalePrice = '';
+
+    public string $editReferenceBuyPrice = '';
+
+    public function openLineEditor(int $index): void
+    {
+        $this->authorize('pos.sell');
+        abort_unless(isset($this->lines[$index]), 422);
+        $this->editingLineIndex = $index;
+        $this->editSalePrice = (string) ($this->lines[$index]['unit_price'] ?? '');
+        $this->editReferenceBuyPrice = (string) ($this->lines[$index]['reference_buy_price'] ?? '');
+        $this->resetErrorBag('editSalePrice');
+        $this->resetErrorBag('editReferenceBuyPrice');
+    }
+
+    public function saveLineEditor(): void
+    {
+        $this->authorize('pos.sell');
+        $this->validate([
+            'editSalePrice' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
+            'editReferenceBuyPrice' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
+        ]);
+
+        $index = $this->editingLineIndex;
+
+        if ($index === null || ! isset($this->lines[$index])) {
+            $this->editingLineIndex = null;
+
+            return;
+        }
+
+        $this->lines[$index]['unit_price'] = Money::of($this->editSalePrice)->amount;
+        $this->lines[$index]['reference_buy_price'] = filled($this->editReferenceBuyPrice) ? Money::of($this->editReferenceBuyPrice)->amount : '';
+        $this->editingLineIndex = null;
+        $this->editSalePrice = '';
+        $this->editReferenceBuyPrice = '';
+        $this->syncExchangeSettlement();
+        $this->resetErrorBag('sale');
+    }
+
+    public function cancelLineEditor(): void
+    {
+        $this->editingLineIndex = null;
+        $this->editSalePrice = '';
+        $this->editReferenceBuyPrice = '';
+        $this->resetErrorBag('editSalePrice');
+        $this->resetErrorBag('editReferenceBuyPrice');
+    }
+
     public function openLabels(): void
     {
         $this->authorize('inventory.view');
@@ -655,6 +706,7 @@ class PosTerminal extends Component
             'stock' => 1,
             'unit_price' => (string) $price,
             'discount' => '0',
+            'reference_buy_price' => '',
         ];
 
         $this->phoneSearch = '';
@@ -725,6 +777,7 @@ class PosTerminal extends Component
             'stock' => $available,
             'unit_price' => (string) $variant->default_selling_price,
             'discount' => '0',
+            'reference_buy_price' => '',
         ];
 
         $this->phoneSearch = '';
@@ -734,6 +787,10 @@ class PosTerminal extends Component
 
     public function removeLine(int $index): void
     {
+        if ($this->editingLineIndex === $index) {
+            $this->cancelLineEditor();
+        }
+
         unset($this->lines[$index]);
         $this->lines = array_values($this->lines);
         $cartIds = array_map(fn ($line) => (int) $line['reference_id'], array_filter($this->lines, fn ($line) => $line['line_type'] === 'PHONE'));
@@ -840,6 +897,7 @@ class PosTerminal extends Component
             'lines.*.reference_id' => ['required', 'integer'],
             'lines.*.unit_price' => ['required', 'numeric', 'min:0'],
             'lines.*.discount' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.reference_buy_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
             'lines.*.quantity' => ['required', 'integer', 'min:1'],
             'payments' => [Rule::excludeIf($this->exchangeEnabled), 'array'],
             'payments.*.method' => ['required', Rule::in(array_column(PaymentMethod::cases(), 'value'))],
@@ -859,6 +917,7 @@ class PosTerminal extends Component
                     'serialized_unit_id' => (int) $line['reference_id'],
                     'unit_price' => (string) $line['unit_price'],
                     'discount' => (string) ($line['discount'] ?: '0'),
+                    'reference_buy_price' => filled($line['reference_buy_price'] ?? null) ? (string) $line['reference_buy_price'] : null,
                 ]
                 : [
                     'line_type' => 'ACCESSORY',
@@ -866,6 +925,7 @@ class PosTerminal extends Component
                     'quantity' => (int) $line['quantity'],
                     'unit_price' => (string) $line['unit_price'],
                     'discount' => (string) ($line['discount'] ?: '0'),
+                    'reference_buy_price' => filled($line['reference_buy_price'] ?? null) ? (string) $line['reference_buy_price'] : null,
                 ];
         }
 

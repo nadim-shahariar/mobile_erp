@@ -5,6 +5,7 @@
     $terms = array_filter(preg_split('/\r\n|\n|\r/', str_replace('{shop_name}', $company['name'], $design['terms'] ?? '')));
     $symbol = $currency;
     $logoUrl = filled($company['logo_path'] ?? null) ? route('branding.logo', ['v' => substr(hash('sha256', $company['logo_path']), 0, 12)]) : null;
+    $manageable = ! $isPreview && $sale->status === \App\Enums\SaleStatus::Posted && $sale->paymentSchedules->isEmpty() && ! $sale->exchange && ! $sale->externalDelivery && (float) $sale->emi_charge === 0.0 && (float) $sale->trade_in_credit === 0.0 && (float) $sale->deposit_credit === 0.0;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
@@ -71,7 +72,9 @@
     <a href="{{ $isPreview ? route('settings.index') : route('sales.index') }}">{{ $isPreview ? 'Back to Settings' : 'Invoices' }}</a>
     @if ($isPreview)<p class="preview-note">Sample preview only - no sale has been created.</p>@endif
     @if (! $isPreview && $sale->edited_at)<p class="preview-note">Corrected {{ $sale->edited_at->timezone(config('erp.timezone'))->format('d M Y, h:i A') }} · edit #{{ $sale->edit_count }}. Old and new values are in the audit log.</p>@endif
-    <div class="flex flex-wrap items-center gap-2">@if (! $isPreview)@can('update', $sale)@if($sale->paymentSchedules->isEmpty() && ! $sale->exchange && ! $sale->externalDelivery && (float) $sale->emi_charge === 0.0 && (float) $sale->trade_in_credit === 0.0 && (float) $sale->deposit_credit === 0.0)<a href="{{ route('invoices.edit', $sale) }}">Edit invoice</a>@endif @endcan<a href="{{ route('pos.index') }}">New sale</a>@endif
+    @if (! $isPreview && $sale->status === \App\Enums\SaleStatus::Voided)<p class="preview-note" style="color:#be123c"><strong>VOIDED</strong> — this invoice was deleted/voided. Stock and journals were reversed; the original record remains for audit.</p>@endif
+    @if (session('error'))<p class="no-print" style="max-width:820px;margin:0 auto 12px;padding:10px 14px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:7px">{{ session('error') }}</p>@endif
+    <div class="flex flex-wrap items-center gap-2">@if (! $isPreview)@can('update', $sale)@if($manageable)<a href="{{ route('invoices.edit', $sale) }}">Edit invoice</a><form method="POST" action="{{ route('invoices.destroy', $sale) }}" onsubmit="return confirm('Delete/void invoice {{ $sale->invoice_no }}? Stock will be restored, recorded cash/bank reversed and the invoice hidden from the active list. Audit history is kept.');">@csrf @method('DELETE')<button type="submit" style="background:#be123c;border-color:#be123c">Delete / void</button></form>@endif @endcan<a href="{{ route('pos.index') }}">New sale</a>@endif
     @if ($isPreview || auth()->user()->can('print', $sale))<button type="button" onclick="window.print()">Print / Save PDF</button>@endif</div>
 </div>
 @if (session('success'))<p class="no-print" style="max-width:820px;margin:0 auto 12px;padding:10px 14px;background:#ecfdf5;color:#166534;border:1px solid #bbf7d0;border-radius:7px">{{ session('success') }}</p>@endif

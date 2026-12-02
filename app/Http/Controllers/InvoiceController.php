@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Sales\SaleVoidService;
+use App\Exceptions\ErpException;
 use App\Models\Customer;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -46,6 +48,19 @@ class InvoiceController extends Controller
         $sale->setRelation('externalDelivery', null);
 
         return view('invoices.show', ['sale' => $sale, 'company' => config('erp.company'), 'currency' => config('erp.currency.symbol'), 'isPreview' => true]);
+    }
+
+    public function destroy(Sale $sale, SaleVoidService $voids)
+    {
+        $this->authorize('update', $sale);
+
+        try {
+            $voids->void($sale, auth()->user(), 'Deleted from invoice screen');
+        } catch (ErpException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return redirect()->route('sales.index')->with('success', 'Invoice '.$sale->invoice_no.' deleted/voided. Stock was restored and journals reversed.');
     }
 
     public function show(Sale $sale): View

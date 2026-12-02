@@ -69,10 +69,13 @@ final class SaleCorrectionService
                 $input = $payloadLines[$item->id] ?? $payloadLines[(string) $item->id] ?? [];
                 $unitPrice = Money::of($input['unit_price'] ?? (string) $item->unit_price);
                 $discount = Money::of($input['discount'] ?? (string) $item->discount);
+                $referenceBuy = array_key_exists('reference_buy_price', $input)
+                    ? (filled($input['reference_buy_price']) ? Money::of($input['reference_buy_price']) : null)
+                    : (filled($item->reference_buy_price) ? Money::of((string) $item->reference_buy_price) : null);
                 $base = $unitPrice->mul((int) $item->quantity);
                 $lineTotal = $base->sub($discount);
 
-                if ($unitPrice->isNegative() || $discount->isNegative() || $lineTotal->isNegative()) {
+                if ($unitPrice->isNegative() || $discount->isNegative() || $lineTotal->isNegative() || ($referenceBuy?->isNegative() ?? false)) {
                     throw DomainRuleViolationException::message(
                         'Line price/discount is invalid for '.$item->description.'.',
                         ["lines.{$item->id}.unit_price" => 'Discount cannot exceed the line price.'],
@@ -81,7 +84,7 @@ final class SaleCorrectionService
 
                 $subtotal = $subtotal->add($base);
                 $lineDiscount = $lineDiscount->add($discount);
-                $updates[] = [$item, $unitPrice, $discount, $lineTotal];
+                $updates[] = [$item, $unitPrice, $discount, $lineTotal, $referenceBuy];
             }
 
             $invoiceDiscount = Money::of($data['invoice_discount'] ?? (string) $locked->invoice_discount_total);
@@ -130,12 +133,13 @@ final class SaleCorrectionService
 
             $oldGrand = Money::of((string) $locked->grand_total);
             $old = $locked->only(['subtotal', 'line_discount_total', 'invoice_discount_total', 'discount_total', 'grand_total', 'paid_total', 'due_total', 'customer_id', 'notes']);
-            $old['lines'] = $locked->items->map(fn ($item) => ['id' => $item->id, 'unit_price' => (string) $item->unit_price, 'discount' => (string) $item->discount, 'line_total' => (string) $item->line_total])->all();
+            $old['lines'] = $locked->items->map(fn ($item) => ['id' => $item->id, 'unit_price' => (string) $item->unit_price, 'discount' => (string) $item->discount, 'reference_buy_price' => (string) $item->reference_buy_price, 'line_total' => (string) $item->line_total])->all();
 
-            foreach ($updates as [$item, $unitPrice, $discount, $lineTotal]) {
+            foreach ($updates as [$item, $unitPrice, $discount, $lineTotal, $referenceBuy]) {
                 $item->forceFill([
                     'unit_price' => $unitPrice->amount,
                     'discount' => $discount->amount,
+                    'reference_buy_price' => $referenceBuy?->amount,
                     'line_total' => $lineTotal->amount,
                 ])->save();
             }

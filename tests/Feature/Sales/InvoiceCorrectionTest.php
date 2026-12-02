@@ -51,6 +51,7 @@ class InvoiceCorrectionTest extends TestCase
         Livewire::actingAs($owner)
             ->test(EditInvoice::class, ['sale' => $sale])
             ->set("lines.{$line->id}.unit_price", '65000')
+            ->set("lines.{$line->id}.reference_buy_price", '45000')
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('invoices.show', $sale));
@@ -63,6 +64,7 @@ class InvoiceCorrectionTest extends TestCase
         $this->assertNotNull($sale->edited_at);
         $this->actingAs($owner)->get(route('invoices.show', $sale))->assertOk()->assertSee('Edit invoice');
         $this->assertSame('65000.00', $sale->items()->sole()->line_total);
+        $this->assertSame('45000.00', $sale->items()->sole()->reference_buy_price);
         $this->assertSame($journals + 1, JournalEntry::count());
         $this->assertDatabaseHas('audit_logs', ['event' => 'sale.corrected', 'auditable_id' => $sale->id]);
         $this->assertEqualsWithDelta(0.0, JournalEntry::all()->sum(fn (JournalEntry $entry) => abs((float) $entry->totalDebit() - (float) $entry->totalCredit())), 0.001);

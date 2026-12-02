@@ -133,6 +133,7 @@
                                 <td class="px-3 py-2">
                                     <div class="flex items-start gap-2">@if($line['line_type']==='PHONE')<input type="checkbox" wire:model.live="selectedPhoneIds" value="{{ $line['reference_id'] }}" aria-label="Select {{ $line['identifier'] }} for transfer" class="mt-1 rounded border-slate-300">@endif<p class="font-medium text-slate-800">{{ $line['description'] }}</p></div>
                                     <p class="text-[10px] uppercase tracking-wide text-slate-400">{{ $line['line_type'] }}</p>
+                                    @if (filled($line['reference_buy_price'] ?? null))<p class="text-[10px] text-slate-500">Reference buy: {{ $currency }}{{ number_format((float) $line['reference_buy_price'], 2) }}</p>@endif
                                 </td>
                                 <td class="px-3 py-2 font-mono text-xs text-slate-600">{{ $line['identifier'] ?? '—' }}</td>
                                 <td class="px-2 py-2 text-right">
@@ -154,7 +155,10 @@
                                 </td>
                                 <td class="px-2 py-2 text-right font-semibold tabular-nums text-slate-800">{{ $currency }}{{ number_format($lineTotal, 2) }}</td>
                                 <td class="px-2 py-2 text-right">
-                                    <button type="button" wire:click="removeLine({{ $index }})" class="rounded px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">✕</button>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <button type="button" wire:click="openLineEditor({{ $index }})" class="rounded border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
+                                        <button type="button" wire:click="removeLine({{ $index }})" class="rounded px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">✕</button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -304,6 +308,18 @@
                     <livewire:inventory.quick-stock-entry :entry-mode="$stockEntryMode" :receiving-unit="$unitId" :key="'quick-stock-'.$unitId.'-'.$stockEntryVersion" />
                 </div>
             </section>
+        </div>
+    @endif
+
+    @if ($editingLineIndex !== null && isset($lines[$editingLineIndex]))
+        <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-labelledby="pos-line-edit-title">
+            <form wire:submit="saveLineEditor" class="w-full max-w-lg space-y-4 rounded-xl bg-white p-5 shadow-xl">
+                <div class="flex items-start justify-between gap-3"><div><h2 id="pos-line-edit-title" class="text-base font-semibold text-slate-900">Edit sale line</h2><p class="mt-1 text-sm text-slate-500">{{ $lines[$editingLineIndex]['description'] }} · {{ $lines[$editingLineIndex]['identifier'] ?? '—' }}</p></div><button type="button" wire:click="cancelLineEditor" class="rounded border px-3 py-1 text-sm">Close</button></div>
+                <label class="block text-sm font-semibold text-slate-700">Sale / asking price ({{ $currency }})<input type="text" inputmode="decimal" wire:model="editSalePrice" class="mt-1 w-full rounded-lg border-slate-300 text-right text-sm">@error('editSalePrice')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror</label>
+                <label class="block text-sm font-semibold text-slate-700">Reference buying price ({{ $currency }})<input type="text" inputmode="decimal" wire:model="editReferenceBuyPrice" placeholder="Optional · customer-facing only" class="mt-1 w-full rounded-lg border-slate-300 text-right text-sm">@error('editReferenceBuyPrice')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror</label>
+                <p class="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">The reference buying price is only shown for the customer/negotiation. It does <strong>not</strong> change the real inventory cost, supplier purchase, supplier payable or accounting. The sale/asking price is the amount used on this invoice.</p>
+                <div class="flex justify-end gap-2"><button type="button" wire:click="cancelLineEditor" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button><button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Update line</button></div>
+            </form>
         </div>
     @endif
 

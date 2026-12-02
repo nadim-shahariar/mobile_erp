@@ -65,6 +65,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/sales', SalesIndex::class)->middleware('can:viewAny,App\Models\Sale')->name('sales.index');
     Route::get('/invoice-preview', [InvoiceController::class, 'preview'])->middleware('can:settings.manage')->name('invoices.preview');
     Route::get('/invoices/{sale}/edit', EditInvoice::class)->middleware('can:update,sale')->name('invoices.edit');
+    Route::delete('/invoices/{sale}', [InvoiceController::class, 'destroy'])->middleware('can:update,sale')->name('invoices.destroy');
     Route::get('/invoices/{sale}', [InvoiceController::class, 'show'])->middleware('can:view,sale')->name('invoices.show');
     Route::get('/customers', CustomerIndex::class)->middleware('can:viewAny,App\Models\Customer')->name('customers.index');
 

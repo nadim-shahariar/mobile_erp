@@ -192,6 +192,7 @@ final class SaleService
                     'discount' => $discount,
                     'line_total' => $lineTotal,
                     'unit_cost' => $cost,
+                    'reference_buy_price' => $this->resolveReferenceBuyPrice($item['reference_buy_price'] ?? null, $index),
                     'cost_total' => $cost,
                     'serialized' => $serialized,
                     'cycle' => $cycle,
@@ -241,6 +242,7 @@ final class SaleService
                     'discount' => $discount,
                     'line_total' => $lineTotal,
                     'unit_cost' => $cost,
+                    'reference_buy_price' => $this->resolveReferenceBuyPrice($line['reference_buy_price'] ?? null, $index),
                     'cost_total' => $cost->mul($line['quantity']),
                     'serialized' => null,
                     'cycle' => null,
@@ -361,6 +363,7 @@ final class SaleService
                     'discount' => $line['discount']->amount,
                     'line_total' => $line['line_total']->amount,
                     'unit_cost' => $line['unit_cost']->amount,
+                    'reference_buy_price' => $line['reference_buy_price'],
                     'cost_total' => $line['cost_total']->amount,
                 ]);
             }
@@ -502,6 +505,24 @@ final class SaleService
         }
     }
 
+    private function resolveReferenceBuyPrice(mixed $value, int $index): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $price = Money::of($value);
+
+        if ($price->isNegative()) {
+            throw DomainRuleViolationException::message(
+                'The reference buying price cannot be negative.',
+                ["items.{$index}.reference_buy_price" => 'Enter zero or a positive display price.'],
+            );
+        }
+
+        return $price->amount;
+    }
+
     private function resolvePrice(
         string|int|float|null $provided,
         string|int|float|null $perUnit,
@@ -583,6 +604,7 @@ final class SaleService
                 'quantity' => $quantity,
                 'unit_price' => $item['unit_price'] ?? null,
                 'discount' => $item['discount'] ?? null,
+                'reference_buy_price' => $item['reference_buy_price'] ?? null,
             ];
         }
 

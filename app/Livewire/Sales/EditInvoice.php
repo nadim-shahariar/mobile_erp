@@ -44,6 +44,7 @@ class EditInvoice extends Component
                 'quantity' => (int) $item->quantity,
                 'unit_price' => (string) $item->unit_price,
                 'discount' => (string) $item->discount,
+                'reference_buy_price' => (string) ($item->reference_buy_price ?? ''),
             ];
         }
     }
@@ -57,6 +58,7 @@ class EditInvoice extends Component
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.unit_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
             'lines.*.discount' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
+            'lines.*.reference_buy_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
             'invoiceDiscount' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
             'customerId' => ['nullable', 'integer', 'exists:customers,id'],
             'notes' => ['nullable', 'string', 'max:1000'],

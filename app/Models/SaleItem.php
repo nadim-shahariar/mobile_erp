@@ -24,6 +24,7 @@ class SaleItem extends Model
         'discount',
         'line_total',
         'unit_cost',
+        'reference_buy_price',
         'cost_total',
     ];
 
@@ -37,6 +38,7 @@ class SaleItem extends Model
             'discount' => 'decimal:2',
             'line_total' => 'decimal:2',
             'unit_cost' => 'decimal:2',
+            'reference_buy_price' => 'decimal:2',
             'cost_total' => 'decimal:2',
         ];
     }
