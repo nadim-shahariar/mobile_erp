@@ -71,7 +71,7 @@ class AccessoryAndLabelTest extends TestCase
         Livewire::test(PosTerminal::class)->set('phoneSearch', $phone->primary_imei)->call('scanProduct')->call('openLabels')->assertSet('labelsOpen', true)->assertSee('Print product stickers');
         $params = ['phones' => [$phone->id], 'fields' => ['barcode', 'identifier', 'price', 'battery', 'kit', 'cycle'], 'copies' => 2, 'width' => 60, 'height' => 40];
         $response = $this->get(route('product-labels', $params))->assertOk()->assertSee('<svg', false)->assertSee('93%')->assertSee('234')->assertSee('Full box')->assertSee('65,000.00');
-        $this->assertSame(2, substr_count($response->getContent(), '<article class="label">'));
+        $this->assertSame(2, substr_count($response->getContent(), '<article class="label details-'));
         $params['fields'] = ['identifier'];
         $this->get(route('product-labels', $params))->assertOk()->assertDontSee('<svg', false)->assertDontSee('93%')->assertDontSee('Full box');
         $other = $this->staff('manager', [$this->unitOne->id]);
