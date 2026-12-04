@@ -29,6 +29,7 @@ use App\Models\Setting;
 use App\Support\AuditLogger;
 use App\Support\BusinessClock;
 use App\Support\Money;
+use App\Support\PosShortcuts;
 use App\Support\UnitContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
@@ -1224,6 +1225,8 @@ class PosTerminal extends Component
             'actionPhone' => $this->actionPhone(),
             'searchIdentity' => $searchIdentity,
             'quickTools' => $this->quickTools(),
+            'shortcuts' => PosShortcuts::current(),
+            'shortcutGroups' => collect(PosShortcuts::ACTIONS)->map(fn ($action, $key) => ['key' => $key, 'label' => $action[0], 'group' => $action[1]])->groupBy('group')->all(),
             'quickToolInfo' => $this->quickTool ? ($this->quickTools()[$this->quickTool] ?? null) : null,
             'transferPhones' => SerializedUnit::with('variant.product.brand')->whereIn('id', $this->transferPhoneIds)->get(),
             'activeExactMethod' => $activeExactMethod,

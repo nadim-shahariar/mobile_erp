@@ -1,9 +1,10 @@
-<div x-data="{ tab: 'shop' }" class="mx-auto min-w-0 max-w-5xl space-y-4">
+<div x-data="{ tab: ['shop','units','invoice','shortcuts','advanced'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'shop' }" class="mx-auto min-w-0 max-w-5xl space-y-4">
     <x-erp.page-header title="Settings" subtitle="Shop branding, cash memo design and business preferences. Changes are saved for this installation." />
 
-    <nav class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Settings sections">@foreach(['shop'=>'Shop details','units'=>'Units','invoice'=>'Cash memo','advanced'=>'Advanced'] as $key=>$label)<button type="button" @click="tab='{{ $key }}'" :aria-pressed="tab==='{{ $key }}'" :class="tab==='{{ $key }}' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700'" class="rounded-lg border px-3 py-3 text-sm font-semibold">{{ $label }}</button>@endforeach</nav>
+    <nav class="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Settings sections">@foreach(['shop'=>'Shop details','units'=>'Units','invoice'=>'Cash memo','shortcuts'=>'POS shortcuts','advanced'=>'Advanced'] as $key=>$label)<button type="button" @click="tab='{{ $key }}'" :aria-pressed="tab==='{{ $key }}'" :class="tab==='{{ $key }}' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700'" class="rounded-lg border px-3 py-3 text-sm font-semibold">{{ $label }}</button>@endforeach</nav>
     @if($errors->any())<div role="alert" class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <div x-show="tab==='units'" x-cloak><livewire:settings.unit-manager /></div>
+    <div x-show="tab==='shortcuts'" x-cloak><livewire:settings.pos-shortcut-settings /></div>
 
     <form wire:submit="save" class="space-y-4">
 <div x-show="tab==='advanced'" x-cloak>    <section class="mb-4 rounded-xl bg-white p-4 shadow"><h2 class="font-semibold">Optional purchasing features</h2><label class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="supplierAccounts"> Supplier purchase totals, paid / partial / due and due payment</label><label class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="purchaseLots"> Supplier lot orders, partial receipt and pending cancellations</label><p class="mt-2 text-sm text-slate-500">Use Save settings below to apply. Turning off a feature hides its tools; saved records are retained.</p></section>
@@ -108,7 +109,7 @@
             </div>
         </x-erp.card>
 
-        <div class="sticky bottom-0 flex justify-end rounded-lg border bg-white p-3 shadow-sm">
+        <div x-show="tab!=='shortcuts'" class="sticky bottom-0 flex justify-end rounded-lg border bg-white p-3 shadow-sm">
             <button type="submit" class="w-full sm:w-auto rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Save settings</button>
         </div>
     </form>

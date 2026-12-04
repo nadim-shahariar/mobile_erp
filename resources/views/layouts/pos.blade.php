@@ -10,6 +10,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Point of Sale · {{ $companyName }}</title>
     <x-erp.favicon />
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
@@ -28,18 +30,18 @@
             <div class="ml-4 hidden items-center gap-2 text-xs md:flex">
                 <span class="text-slate-400">Counter</span>
                 <span class="font-semibold">{{ $currentUser?->name }}</span>
-                <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-300">POS</span>
+                <span class="pos-live-pill"><span aria-hidden="true"></span>Live POS</span>
             </div>
 
             <div class="ml-auto flex items-center gap-2">
-                <a href="{{ route('dashboard') }}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">Home</a>
+                <a href="{{ route('dashboard') }}" class="pos-top-link">Home</a>
                 <span class="hidden text-right text-[11px] leading-tight text-slate-400 sm:block">
                     <span class="block text-sm font-semibold text-white" data-clock>{{ \App\Support\BusinessClock::now()->format('H:i') }}</span>
                     {{ \App\Support\BusinessClock::now()->format('D, d M Y') }}
                 </span>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700">Logout</button>
+                    <button type="submit" class="pos-top-link is-muted">Logout</button>
                 </form>
             </div>
         </div>
