@@ -205,13 +205,14 @@ final class SaleService
 
             $aggregatedAccessories = $this->aggregateAccessories($accessoryItems);
             $accessoryCostTotal = Money::zero();
+            $allowNegativeAccessories = AccessoryStockService::negativeAllowed();
 
             foreach ($aggregatedAccessories as $index => $line) {
                 /** @var ProductVariant $variant */
                 $variant = $line['variant'];
                 $balance = $this->accessoryStock->balanceFor($unit->getKey(), $variant->getKey());
 
-                if ((int) $balance->qty_on_hand - (int) $balance->qty_reserved < $line['quantity']) {
+                if (! $allowNegativeAccessories && (int) $balance->qty_on_hand - (int) $balance->qty_reserved < $line['quantity']) {
                     throw InsufficientStockException::accessory(
                         $variant->displayName(),
                         $line['quantity'],
@@ -399,6 +400,7 @@ final class SaleService
                         actor: $actor,
                         source: $sale,
                         note: "Sold on invoice {$sale->invoice_no}",
+                        allowNegative: $allowNegativeAccessories,
                     );
                 }
             }

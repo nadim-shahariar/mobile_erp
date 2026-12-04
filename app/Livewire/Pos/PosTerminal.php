@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Pos;
 
 use App\Domain\Exchanges\ExchangeService;
+use App\Domain\Inventory\AccessoryStockService;
 use App\Domain\Inventory\SerialIdentityService;
 use App\Domain\Sales\PaymentScheduleService;
 use App\Domain\Sales\SaleService;
@@ -298,8 +299,9 @@ class PosTerminal extends Component
         $available = SerializedUnit::whereIn('id', $ids)->where('current_unit_id', $this->unitId)->where('current_custody', Custody::InUnit->value)->where('sellability_status', Sellability::Available->value)->whereHas('activeCycle')->pluck('id')->all();
         $this->lines = array_values(array_filter($this->lines, fn ($line) => $line['line_type'] !== 'PHONE' || in_array((int) $line['reference_id'], $available, true)));
         $removed = 0;
+        $allowNegative = AccessoryStockService::negativeAllowed();
         foreach ($this->lines as $index => &$line) {
-            if ($line['line_type'] !== 'ACCESSORY') {
+            if ($line['line_type'] !== 'ACCESSORY' || $allowNegative) {
                 continue;
             }
             $balance = AccessoryStockBalance::where('business_unit_id', (int) $this->unitId)->where('product_variant_id', $line['reference_id'])->first();
@@ -740,7 +742,9 @@ class PosTerminal extends Component
 
         $available = $balance === null ? 0 : $balance->qty_on_hand - $balance->qty_reserved;
 
-        if ($available < 1) {
+        $allowNegative = AccessoryStockService::negativeAllowed();
+
+        if ($available < 1 && ! $allowNegative) {
             $this->addError('accessorySearch', 'That accessory has no available stock in this unit.');
 
             return;
@@ -748,7 +752,7 @@ class PosTerminal extends Component
 
         foreach ($this->lines as $index => $line) {
             if ($line['line_type'] === 'ACCESSORY' && (int) $line['reference_id'] === $variant->getKey()) {
-                if ($line['quantity'] >= $available) {
+                if (! $allowNegative && $line['quantity'] >= $available) {
                     $this->addError('accessorySearch', "Only {$available} unit(s) available.");
 
                     return;
@@ -774,7 +778,7 @@ class PosTerminal extends Component
             'description' => $variant->displayName(),
             'identifier' => $variant->sku,
             'quantity' => 1,
-            'stock' => $available,
+            'stock' => $allowNegative ? null : $available,
             'unit_price' => (string) $variant->default_selling_price,
             'discount' => '0',
             'reference_buy_price' => '',
@@ -1152,7 +1156,7 @@ class PosTerminal extends Component
             $accessoryResults = AccessoryStockBalance::query()
                 ->with(['variant.product.brand'])
                 ->where('business_unit_id', $unit->getKey())
-                ->whereRaw('(qty_on_hand - qty_reserved) > 0')
+                ->when(! AccessoryStockService::negativeAllowed(), fn ($query) => $query->whereRaw('(qty_on_hand - qty_reserved) > 0'))
                 ->whereNotIn('product_variant_id', $this->cartAccessoryIds())
                 ->whereHas('variant', fn ($variant) => $variant
                     ->where('sku', 'like', $term)

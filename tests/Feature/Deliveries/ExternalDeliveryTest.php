@@ -9,6 +9,7 @@ use App\Enums\Custody;
 use App\Livewire\Pos\PosTerminal;
 use App\Livewire\Pos\StockHandoff;
 use App\Models\Account;
+use App\Models\Customer;
 use App\Models\ExternalDelivery;
 use App\Models\JournalEntry;
 use App\Models\Sale;
@@ -16,6 +17,7 @@ use App\Support\BusinessClock;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsErpScenario;
 use Tests\TestCase;
@@ -185,5 +187,33 @@ class ExternalDeliveryTest extends TestCase
         foreach (JournalEntry::all() as $entry) {
             $this->assertSame(Money::of((string) $entry->totalDebit())->amount, Money::of((string) $entry->totalCredit())->amount);
         }
+    }
+
+    public function test_name_only_delivery_refuses_when_two_customers_share_the_name(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(731), '5000');
+        Customer::create(['name' => 'Rahim', 'phone' => '01700000301', 'type' => 'PERSON', 'is_active' => true]);
+        Customer::create(['name' => 'rahim', 'phone' => '01700000302', 'type' => 'PERSON', 'is_active' => true]);
+
+        try {
+            app(ExternalDeliveryService::class)->send(['unit_id' => $this->unitOne->id, 'imei' => $phone->primary_imei, 'recipient_type' => 'PERSON', 'name' => 'Rahim', 'phone' => '', 'price' => '10000', 'deposit' => '0', 'method' => 'CASH', 'notes' => '', 'key' => (string) Str::uuid()], $owner);
+            $this->fail('An ambiguous name was matched to an existing customer.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('phone', $exception->errors());
+        }
+
+        $this->assertSame(0, ExternalDelivery::count());
+    }
+
+    public function test_name_only_delivery_reuses_the_single_customer_with_that_name(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $phone = $this->addPhoneToStock($owner, $this->unitOne, $this->phoneVariant(), $this->validImei(732), '5000');
+        $karim = Customer::create(['name' => 'Karim Store', 'type' => 'SHOP', 'is_active' => true]);
+
+        $delivery = app(ExternalDeliveryService::class)->send(['unit_id' => $this->unitOne->id, 'imei' => $phone->primary_imei, 'recipient_type' => 'SHOP', 'name' => 'Karim Store', 'phone' => '', 'price' => '10000', 'deposit' => '0', 'method' => 'CASH', 'notes' => '', 'key' => (string) Str::uuid()], $owner);
+
+        $this->assertSame($karim->id, $delivery->customer_id);
     }
 }

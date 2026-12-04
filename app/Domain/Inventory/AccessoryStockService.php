@@ -13,6 +13,7 @@ use App\Models\AccessoryStockBalance;
 use App\Models\AccessoryStockMovement;
 use App\Models\BusinessUnit;
 use App\Models\ProductVariant;
+use App\Models\Setting;
 use App\Models\User;
 use App\Support\AuditLogger;
 use App\Support\BusinessClock;
@@ -60,9 +61,13 @@ final class AccessoryStockService
 
             $movementValue = bcmul((string) $quantity, $cost->amount, 6);
             $existingValue = bcmul((string) $oldQty, $oldAvg, 6);
-            $newAverage = $newQty > 0
-                ? Money::roundToScale(bcdiv(bcadd($existingValue, $movementValue, 6), (string) $newQty, 8), 4)
-                : '0.0000';
+            // After negative (oversold) stock, old quantity carries no value: the
+            // received cost becomes the average instead of being skewed by it.
+            $newAverage = match (true) {
+                $oldQty <= 0 => Money::roundToScale($cost->amount, 4),
+                $newQty > 0 => Money::roundToScale(bcdiv(bcadd($existingValue, $movementValue, 6), (string) $newQty, 8), 4),
+                default => '0.0000',
+            };
 
             $balance->forceFill([
                 'qty_on_hand' => $newQty,
@@ -274,6 +279,15 @@ final class AccessoryStockService
         return $quantityDelta > 0
             ? $this->receive($businessUnitId, $variantId, $quantityDelta, $unitCost, $reason, $actor, null, $reasonNote)
             : $this->issue($businessUnitId, $variantId, abs($quantityDelta), $reason, $actor, null, $reasonNote);
+    }
+
+    /** Owner setting: may POS sell accessories below zero on-hand (stock received later)? */
+    public static function negativeAllowed(): bool
+    {
+        return filter_var(
+            Setting::get('policy.allow_negative_accessory_stock', config('erp.policy.allow_negative_accessory_stock', false)),
+            FILTER_VALIDATE_BOOLEAN,
+        );
     }
 
     public function balanceFor(int $businessUnitId, int $variantId): AccessoryStockBalance

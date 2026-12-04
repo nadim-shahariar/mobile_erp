@@ -64,9 +64,10 @@ final class SaleCorrectionService
 
             $locked->load('items');
             $payloadLines = $data['lines'] ?? [];
-            $subtotal = Money::zero();
+            $grossSubtotal = Money::zero();
             $lineDiscount = Money::zero();
             $updates = [];
+            $pricingChanged = false;
 
             foreach ($locked->items as $item) {
                 $input = $payloadLines[$item->id] ?? $payloadLines[(string) $item->id] ?? [];
@@ -85,18 +86,42 @@ final class SaleCorrectionService
                     );
                 }
 
-                $subtotal = $subtotal->add($base);
+                $grossSubtotal = $grossSubtotal->add($base);
                 $lineDiscount = $lineDiscount->add($discount);
+                $pricingChanged = $pricingChanged || ! $unitPrice->equals((string) $item->unit_price) || ! $discount->equals((string) $item->discount);
                 $updates[] = [$item, $unitPrice, $discount, $lineTotal, $referenceBuy];
             }
 
             $invoiceDiscount = Money::of($data['invoice_discount'] ?? (string) $locked->invoice_discount_total);
 
-            if ($invoiceDiscount->isNegative() || $invoiceDiscount->greaterThan($subtotal->sub($lineDiscount))) {
+            // Same meaning as SaleService: subtotal is after line discounts. Reports
+            // allocate the invoice discount over line totals using this figure.
+            $subtotal = $grossSubtotal->sub($lineDiscount);
+
+            if ($invoiceDiscount->isNegative() || $invoiceDiscount->greaterThan($subtotal)) {
                 throw DomainRuleViolationException::message('Invoice discount cannot exceed the remaining subtotal.', ['invoice_discount' => 'Reduce the invoice discount.']);
             }
 
-            $newGrand = $subtotal->sub($lineDiscount)->sub($invoiceDiscount);
+            $pricingChanged = $pricingChanged || ! $invoiceDiscount->equals((string) $locked->invoice_discount_total);
+
+            if ($pricingChanged) {
+                $priceWarnings = app(SellingPriceGuard::class)->warnings(
+                    array_map(fn (array $update) => ['net' => $update[3], 'cost' => Money::of((string) $update[0]->cost_total)], $updates),
+                    $invoiceDiscount,
+                );
+
+                if ($priceWarnings !== []) {
+                    $index = array_key_first($priceWarnings);
+                    $item = $updates[$index][0];
+
+                    throw DomainRuleViolationException::message(
+                        $item->description.': '.reset($priceWarnings),
+                        ["lines.{$item->id}.unit_price" => 'Price after discounts is below cost.'],
+                    );
+                }
+            }
+
+            $newGrand = $subtotal->sub($invoiceDiscount);
             $paid = Money::of((string) $locked->paid_total);
             $newDue = $newGrand->sub($paid);
 
@@ -112,6 +137,14 @@ final class SaleCorrectionService
 
             if ($customerId !== null && $customer === null) {
                 throw DomainRuleViolationException::message('Choose an active customer.', ['customer_id' => 'Unknown or inactive customer.']);
+            }
+
+            if ((int) ($customer?->getKey() ?? 0) !== (int) ($locked->customer_id ?? 0)
+                && DB::table('payment_allocations')->where('sale_id', $locked->getKey())->exists()) {
+                throw DomainRuleViolationException::message(
+                    'This customer has already paid collections against the invoice. Reverse those collections before changing the customer.',
+                    ['customer_id' => 'Collections are allocated to this invoice.'],
+                );
             }
 
             if ($newDue->isPositive() && $customer === null) {

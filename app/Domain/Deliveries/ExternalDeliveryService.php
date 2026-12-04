@@ -63,9 +63,18 @@ final class ExternalDeliveryService
             if (! $phone || $phone->current_unit_id !== $branch->id || ! $phone->isSellable()) {
                 throw ValidationException::withMessages(['imei' => 'Only an available phone in this branch can be sent out.']);
             }
-            $customer = filled($data['phone'] ?? null)
-                ? Customer::active()->where('phone', $data['phone'])->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($data['name']))])->first()
-                : Customer::active()->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($data['name']))])->first();
+            $sameName = Customer::active()->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($data['name']))]);
+            if (filled($data['phone'] ?? null)) {
+                $customer = $sameName->where('phone', $data['phone'])->first();
+            } else {
+                // Without a phone number a name alone is ambiguous: never put
+                // this delivery's due on the wrong person with the same name.
+                $namesakes = $sameName->limit(2)->get();
+                if ($namesakes->count() > 1) {
+                    throw ValidationException::withMessages(['phone' => 'More than one customer is named "'.trim($data['name']).'". Enter the phone number to choose the right one.']);
+                }
+                $customer = $namesakes->first();
+            }
 
             if ($customer === null) {
                 Gate::forUser($actor)->authorize('customer.edit');

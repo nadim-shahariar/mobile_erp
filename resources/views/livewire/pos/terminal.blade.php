@@ -140,7 +140,7 @@
                                     @if ($line['line_type'] === 'PHONE')
                                         <span class="tabular-nums">1</span>
                                     @else
-                                        <input type="number" min="1" max="{{ $line['stock'] }}" wire:model.live="lines.{{ $index }}.quantity" class="w-16 rounded border-slate-300 px-1 py-0.5 text-right text-xs" aria-label="Quantity">
+                                        <input type="number" min="1" @if($line['stock'] ?? null) max="{{ $line['stock'] }}" @endif wire:model.live="lines.{{ $index }}.quantity" class="w-16 rounded border-slate-300 px-1 py-0.5 text-right text-xs" aria-label="Quantity">
                                     @endif
                                     @error("lines.{$index}.quantity") <p class="text-[10px] text-rose-600">{{ $message }}</p> @enderror
                                 </td>

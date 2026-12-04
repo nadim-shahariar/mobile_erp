@@ -3,9 +3,12 @@
 namespace Tests\Feature\Inventory;
 
 use App\Domain\Inventory\AccessoryStockService;
+use App\Domain\Sales\SaleService;
 use App\Enums\AccessoryMovementReason;
+use App\Exceptions\InsufficientStockException;
 use App\Livewire\Inventory\Accessories;
 use App\Livewire\Inventory\AccessoryReceipt;
+use App\Livewire\Pos\PosTerminal;
 use App\Models\AccessoryStockBalance;
 use App\Models\AccessoryStockMovement;
 use App\Models\ProductVariant;
@@ -79,5 +82,38 @@ class AccessoryReceiptTest extends TestCase
         $form->set('lines.0.line_type', 'PHONE')->call('save')->assertHasErrors('lines.0.line_type');
         $cashier = $this->staff('cashier', [$this->unitTwo->id]);
         Livewire::actingAs($cashier)->test(Accessories::class)->call('openBatch')->assertForbidden();
+    }
+
+    public function test_negative_accessory_setting_lets_pos_oversell_and_next_receipt_resets_average(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $variant = $this->accessoryVariant();
+        $stock = app(AccessoryStockService::class);
+        $stock->receive($this->unitOne->id, $variant->id, 1, '1000', AccessoryMovementReason::Opening, $owner);
+        $sale = fn () => app(SaleService::class)->post([
+            'business_unit_id' => $this->unitOne->id,
+            'items' => [['line_type' => 'ACCESSORY', 'product_variant_id' => $variant->id, 'quantity' => 3, 'unit_price' => '2200']],
+            'payments' => [['method' => 'CASH', 'amount' => '6600']],
+        ], $owner);
+
+        try {
+            $sale();
+            $this->fail('Overselling was allowed while the setting is off.');
+        } catch (InsufficientStockException) {
+        }
+
+        Setting::put('policy.allow_negative_accessory_stock', true, 'policy');
+        $this->actingAs($owner);
+        app(UnitContext::class)->set($owner, $this->unitOne);
+        AccessoryStockBalance::where('product_variant_id', $variant->id)->update(['qty_on_hand' => 0]);
+        Livewire::test(PosTerminal::class)->call('addAccessory', $variant->id)->assertHasNoErrors()->assertCount('lines', 1);
+        AccessoryStockBalance::where('product_variant_id', $variant->id)->update(['qty_on_hand' => 1]);
+
+        $sale();
+        $this->assertSame(-2, (int) AccessoryStockBalance::where('product_variant_id', $variant->id)->value('qty_on_hand'));
+
+        $balance = $stock->receive($this->unitOne->id, $variant->id, 5, '1200', AccessoryMovementReason::PurchaseReceipt, $owner);
+        $this->assertSame(3, (int) $balance->qty_on_hand);
+        $this->assertSame('1200.0000', (string) $balance->average_cost);
     }
 }
