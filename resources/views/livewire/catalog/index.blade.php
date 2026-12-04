@@ -108,7 +108,7 @@
         @endif
     </div>
 
-    <datalist id="catalog-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options($productType) as $categoryName)<option value="{{ $categoryName }}">@endforeach</datalist>
+    <datalist id="catalog-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options($productType) as $categoryName)<option value="{{ $categoryName }}"></option>@endforeach</datalist>
     @if ($modal === 'product')
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 pt-16">
             <form wire:submit="saveProduct" class="w-full max-w-xl rounded-xl bg-white p-5 shadow-xl">

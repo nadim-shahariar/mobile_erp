@@ -46,6 +46,7 @@ class SetLocale
             Setting::flushMemo();
             $overrides = [
                 'company.logo_path' => 'erp.company.logo_path',
+                'invoice.layout' => 'erp.invoice.layout',
                 'invoice.title' => 'erp.invoice.title',
                 'invoice.tagline' => 'erp.invoice.tagline',
                 'invoice.brand_subtitle' => 'erp.invoice.brand_subtitle',

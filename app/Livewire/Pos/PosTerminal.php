@@ -709,7 +709,7 @@ class PosTerminal extends Component
             'stock' => 1,
             'unit_price' => (string) $price,
             'discount' => '0',
-            'reference_buy_price' => '',
+            'reference_buy_price' => $serialized->display_buy_price === null ? '' : (string) $serialized->display_buy_price,
         ];
 
         $this->phoneSearch = '';
@@ -782,7 +782,7 @@ class PosTerminal extends Component
             'stock' => $allowNegative ? null : $available,
             'unit_price' => (string) $variant->default_selling_price,
             'discount' => '0',
-            'reference_buy_price' => '',
+            'reference_buy_price' => $variant->display_buy_price === null ? '' : (string) $variant->display_buy_price,
         ];
 
         $this->phoneSearch = '';

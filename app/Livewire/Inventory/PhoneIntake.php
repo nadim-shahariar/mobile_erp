@@ -8,6 +8,8 @@ use App\Domain\Catalog\ProductCategories;
 use App\Domain\Inventory\ManualIntakeService;
 use App\Domain\Inventory\ProductIntakeService;
 use App\Domain\Inventory\SerialIdentityService;
+use App\Domain\Purchases\SupplierStockBillService;
+use App\Enums\PaymentMethod;
 use App\Enums\ProductType;
 use App\Exceptions\ErpException;
 use App\Models\AccessoryStockBalance;
@@ -16,7 +18,9 @@ use App\Models\BusinessUnit;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SerializedUnit;
+use App\Models\Setting;
 use App\Models\Supplier;
+use App\Support\Money;
 use App\Support\UnitContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +28,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -105,6 +110,9 @@ class PhoneIntake extends Component
 
     public ?string $expectedSellingPrice = null;
 
+    /** Customer-facing buying price; never used for cost or supplier dues. */
+    public ?string $displayBuyPrice = null;
+
     public string $acquiredAt = '';
 
     public ?string $notes = null;
@@ -133,6 +141,9 @@ class PhoneIntake extends Component
 
     public ?string $productSellingPrice = null;
 
+    /** Customer-facing buying price; never used for cost or supplier dues. */
+    public ?string $productDisplayPrice = null;
+
     public string $productStock = '1';
 
     public ?string $matchedProduct = null;
@@ -151,17 +162,29 @@ class PhoneIntake extends Component
 
     private bool $savingRows = false;
 
+    /** Actual buying cost per supplier/branch collected while saving lines. */
+    private array $pendingSupplierTotals = [];
+
+    /** Supplier totals from the last save, waiting for Paid / Partial / Skip. */
+    #[Locked]
+    public array $supplierBills = [];
+
+    #[Locked]
+    public string $supplierBatch = '';
+
+    public array $supplierSettlement = [];
+
     private const PHONE_FIELDS = [
         'deviceType', 'restock', 'unitId', 'variantId', 'brandName', 'modelName', 'brandId', 'modelId', 'country',
         'colour', 'storage', 'ram', 'category', 'buyingParty', 'primaryImei', 'secondaryImei',
         'conditionGrade', 'batteryHealth', 'cycleCount', 'boxKit', 'acquisitionCost',
-        'expectedSellingPrice', 'acquiredAt', 'notes', 'statusNote', 'adapterName',
+        'displayBuyPrice', 'expectedSellingPrice', 'acquiredAt', 'notes', 'statusNote', 'adapterName',
         'adapterPrice', 'cableName', 'cablePrice', 'allowLegacy', 'generateInternalSerial', 'flagReason',
     ];
 
     private const PRODUCT_FIELDS = [
         'unitId', 'productName', 'productCategory', 'productSku', 'productSupplier', 'productBuyingPrice',
-        'productSellingPrice', 'productStock',
+        'productDisplayPrice', 'productSellingPrice', 'productStock',
     ];
 
     private function rowProperty(): string
@@ -307,6 +330,7 @@ class PhoneIntake extends Component
             $original[$field] = $this->{$field};
         }
         $this->savingRows = true;
+        $this->pendingSupplierTotals = [];
         $this->resetErrorBag();
         try {
             DB::transaction(function () use ($property, $fields, $defaults, $intake, $products) {
@@ -343,6 +367,106 @@ class PhoneIntake extends Component
         $this->{$property} = [];
         $this->selectedRows = [];
         $this->addLine();
+        $this->openSupplierPayment();
+    }
+
+    private function collectSupplierTotal(?Supplier $supplier, BusinessUnit $unit, string $amount): void
+    {
+        if (! $supplier || ! Money::of($amount)->isPositive()) {
+            return;
+        }
+        $key = $supplier->getKey().'-'.$unit->getKey();
+        $previous = $this->pendingSupplierTotals[$key]['total'] ?? '0';
+        $this->pendingSupplierTotals[$key] = [
+            'supplier_id' => $supplier->getKey(), 'name' => $supplier->name,
+            'unit_id' => $unit->getKey(), 'unit_name' => $unit->name,
+            'total' => Money::of($previous)->add($amount)->amount,
+        ];
+    }
+
+    private function openSupplierPayment(): void
+    {
+        $bills = $this->pendingSupplierTotals;
+        $this->pendingSupplierTotals = [];
+        if ($bills === [] || ! auth()->user()->can('purchase.approve') || ! Setting::get('features.supplier_accounts', true)) {
+            return;
+        }
+        $this->supplierBills = $bills;
+        $this->supplierBatch = (string) Str::uuid();
+        $this->supplierSettlement = [];
+        foreach ($bills as $key => $bill) {
+            $this->supplierSettlement[$key] = ['mode' => 'paid', 'amount' => $bill['total'], 'method' => PaymentMethod::Cash->value];
+        }
+        $this->resetErrorBag('supplierSettlement');
+    }
+
+    public function skipSupplierPayment(): void
+    {
+        $this->supplierBills = [];
+        $this->supplierSettlement = [];
+        $this->supplierBatch = '';
+        session()->flash('success', 'Stock saved. No supplier amount was added.');
+    }
+
+    public function confirmSupplierPayment(SupplierStockBillService $bills): void
+    {
+        abort_unless(auth()->user()->can('purchase.approve'), 403);
+        if ($this->supplierBills === []) {
+            return;
+        }
+        $methods = array_map(fn (PaymentMethod $method) => $method->value, PaymentMethod::cases());
+        $rules = [];
+        foreach ($this->supplierBills as $key => $bill) {
+            $rules["supplierSettlement.{$key}.mode"] = ['required', Rule::in(['paid', 'partial', 'due', 'skip'])];
+            $rules["supplierSettlement.{$key}.method"] = ['nullable', Rule::in($methods)];
+            $rules["supplierSettlement.{$key}.amount"] = ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.$bill['total']];
+        }
+        $this->validate($rules, [], ['supplierSettlement.*.amount' => 'paid amount']);
+
+        $recorded = [];
+        try {
+            DB::transaction(function () use ($bills, &$recorded) {
+                foreach ($this->supplierBills as $key => $bill) {
+                    $choice = $this->supplierSettlement[$key] ?? [];
+                    $mode = $choice['mode'] ?? 'skip';
+                    if ($mode === 'skip') {
+                        continue;
+                    }
+                    $paid = match ($mode) {
+                        'paid' => $bill['total'],
+                        'due' => '0',
+                        default => Money::of(filled($choice['amount'] ?? null) ? (string) $choice['amount'] : '0')->amount,
+                    };
+                    if ($mode === 'partial' && ! Money::of($paid)->isPositive()) {
+                        throw ValidationException::withMessages(["supplierSettlement.{$key}.amount" => 'Enter the amount you paid, or choose Unpaid.']);
+                    }
+                    if (Money::of($paid)->isPositive() && blank($choice['method'] ?? null)) {
+                        throw ValidationException::withMessages(["supplierSettlement.{$key}.method" => 'Choose how you paid.']);
+                    }
+                    $purchase = $bills->record(
+                        supplierId: (int) $bill['supplier_id'],
+                        unit: BusinessUnit::findOrFail((int) $bill['unit_id']),
+                        total: $bill['total'],
+                        paid: $paid,
+                        method: $choice['method'] ?? null,
+                        key: 'stock-bill:'.$this->supplierBatch.':'.$key,
+                        actor: auth()->user(),
+                    );
+                    $recorded[] = $bill['name'].' ('.$purchase->document_no.')';
+                }
+            });
+        } catch (ErpException $exception) {
+            $this->addError('supplierSettlement', $exception->getMessage());
+
+            return;
+        }
+
+        $this->supplierBills = [];
+        $this->supplierSettlement = [];
+        $this->supplierBatch = '';
+        session()->flash('success', $recorded === []
+            ? 'Stock saved. No supplier amount was added.'
+            : 'Stock saved. Supplier bill recorded for '.implode(', ', $recorded).'.');
     }
 
     public function mount(UnitContext $unitContext): void
@@ -437,7 +561,7 @@ class PhoneIntake extends Component
 
         foreach ([
             'secondaryImei', 'conditionGrade', 'batteryHealth', 'cycleCount', 'boxKit',
-            'flagReason', 'notes', 'buyingParty', 'expectedSellingPrice', 'statusNote',
+            'flagReason', 'notes', 'buyingParty', 'expectedSellingPrice', 'displayBuyPrice', 'statusNote',
             'adapterName', 'adapterPrice', 'cableName', 'cablePrice',
         ] as $field) {
             if ($this->{$field} === '') {
@@ -468,6 +592,7 @@ class PhoneIntake extends Component
             'notes' => ['nullable', 'string', 'max:1000'],
             'buyingParty' => ['nullable', 'string', 'max:180'],
             'expectedSellingPrice' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'displayBuyPrice' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
             'statusNote' => ['nullable', 'string', 'max:255'],
             'adapterName' => ['nullable', 'string', 'max:120'],
             'adapterPrice' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
@@ -592,7 +717,12 @@ class PhoneIntake extends Component
                         'cable_price' => $validated['cablePrice'] ?: null,
                     ],
                 );
-                $unit->forceFill(['supplier_id' => $supplier?->id, 'inventory_category' => $validated['category']])->save();
+                $unit->forceFill(array_filter([
+                    'supplier_id' => $supplier?->id,
+                    'inventory_category' => $validated['category'],
+                    'display_buy_price' => $validated['displayBuyPrice'] === null ? null : Money::of((string) $validated['displayBuyPrice'])->amount,
+                ], fn ($value, $column) => $column !== 'display_buy_price' || $value !== null, ARRAY_FILTER_USE_BOTH))->save();
+                $this->collectSupplierTotal($supplier, $businessUnit, Money::of((string) $validated['acquisitionCost'])->amount);
 
                 return $unit;
             });
@@ -622,6 +752,9 @@ class PhoneIntake extends Component
         if ($this->productSellingPrice === '') {
             $this->productSellingPrice = null;
         }
+        if ($this->productDisplayPrice === '') {
+            $this->productDisplayPrice = null;
+        }
 
         $validated = $this->validate([
             'unitId' => ['required', 'integer', Rule::in($user->accessibleUnitIds())],
@@ -631,6 +764,7 @@ class PhoneIntake extends Component
             'productSku' => ['required', 'string', 'max:60'],
             'productBuyingPrice' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'productSellingPrice' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'productDisplayPrice' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999'],
             'productStock' => ['required', 'integer', 'min:1', 'max:100000'],
         ], [
             'productName.required' => 'Product name is required.',
@@ -649,6 +783,17 @@ class PhoneIntake extends Component
                 'selling_price' => $validated['productSellingPrice'],
                 'quantity' => (int) $validated['productStock'],
             ], $businessUnit, $user);
+            if ($validated['productDisplayPrice'] !== null) {
+                $result['variant']->forceFill(['display_buy_price' => Money::of((string) $validated['productDisplayPrice'])->amount])->save();
+            }
+            $supplierName = trim((string) ($validated['productSupplier'] ?? ''));
+            if ($supplierName !== '') {
+                $this->collectSupplierTotal(
+                    Supplier::whereRaw('LOWER(name) = ?', [mb_strtolower($supplierName)])->first(),
+                    $businessUnit,
+                    Money::of((string) $validated['productBuyingPrice'])->mul((string) $validated['productStock'])->amount,
+                );
+            }
         } catch (ErpException $exception) {
             foreach ($exception->errors() as $field => $message) {
                 $mapped = match ($field) {
@@ -714,6 +859,7 @@ class PhoneIntake extends Component
             'units' => BusinessUnit::query()->whereIn('id', auth()->user()->accessibleUnitIds())->active()->ordered()->get(),
             'canOverrideImei' => auth()->user()->can('inventory.imei.override'),
             'currency' => config('erp.currency.symbol'),
+            'paymentMethods' => PaymentMethod::cases(),
         ]);
     }
 }

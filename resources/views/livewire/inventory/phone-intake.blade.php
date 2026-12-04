@@ -32,6 +32,7 @@
             'productSupplier' => ['Supplier', 'text', 'supplier-options'],
             'productStock' => ['Quantity', 'number'],
             'productBuyingPrice' => ['Buying price ('.$currency.')', 'decimal'],
+            'productDisplayPrice' => ['Show-customer buy price ('.$currency.')', 'decimal'],
             'productSellingPrice' => ['Selling price ('.$currency.')', 'decimal'],
             'unitId' => ['Received at branch', 'unit'],
         ] : [
@@ -51,6 +52,7 @@
             'notes' => ['Notes', 'text'],
             'category' => ['New / pre owned', 'category'],
             'acquisitionCost' => ['Buying price ('.$currency.')', 'decimal'],
+            'displayBuyPrice' => ['Show-customer buy price ('.$currency.')', 'decimal'],
             'expectedSellingPrice' => ['Asking sell price ('.$currency.')', 'decimal'],
             'unitId' => ['Received at branch', 'unit'],
             'acquiredAt' => ['Received on', 'date'],
@@ -59,7 +61,7 @@
         ];
     @endphp
 
-    <datalist id="accessory-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options('ACCESSORY') as $option)<option value="{{ $option }}">@endforeach</datalist><datalist id="device-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options('PHONE') as $option)<option value="{{ $option }}">@endforeach</datalist>
+    <datalist id="accessory-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options('ACCESSORY') as $option)<option value="{{ $option }}"></option>@endforeach</datalist><datalist id="device-category-options">@foreach(\App\Domain\Catalog\ProductCategories::options('PHONE') as $option)<option value="{{ $option }}"></option>@endforeach</datalist>
     <form wire:key="entry-form-{{ $mode }}" wire:submit="saveRows" class="min-w-0 space-y-4">
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" wire:click="addLine" wire:loading.attr="disabled" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white">+ Add line</button>
@@ -110,7 +112,7 @@
                                     @if ($field === 'modelName')
                                         <datalist id="models-{{ $key }}">
                                             @foreach ($phoneModels->filter(fn ($model) => mb_strtolower($model->brand?->name ?? '') === mb_strtolower(trim($row['brandName'] ?? ''))) as $model)
-                                                <option value="{{ $model->name }}">
+                                                <option value="{{ $model->name }}"></option>
                                             @endforeach
                                         </datalist>
                                     @endif
@@ -131,16 +133,73 @@
         </div>
         <p class="text-xs text-slate-500">Scroll across to complete a line. Duplicate keeps product details; phone IMEIs are cleared. All lines save together.</p>
         @if ($isProduct)
-            <p class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Select an existing SKU to fill its details, or enter a new SKU and product name. Quantity adds to existing stock. Manual stock entry posts to opening equity; use Purchases for supplier payments.</p>
+            <p class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Select an existing SKU to fill its details, or enter a new SKU and product name. Quantity adds to existing stock.</p>
         @endif
+        <p class="rounded-lg bg-amber-50 p-3 text-xs text-amber-900"><strong>Buying price</strong> is the real cost — profit and the supplier's balance use it. <strong>Show-customer buy price</strong> is optional and only pre-fills the reference buying price in POS; it never changes cost or supplier dues. After saving, you can mark each supplier's amount as paid, partly paid, unpaid or skip it.</p>
         <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <button type="button" wire:click="addLine" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">+ Add line</button>
             <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><span wire:loading.remove wire:target="saveRows">Save all {{ count($rows) }} line(s)</span><span wire:loading wire:target="saveRows">Saving…</span></button>
         </div>
     </form>
-    <datalist id="brand-options">@foreach ($brands as $brand)<option value="{{ $brand->name }}">@endforeach</datalist>
-    <datalist id="supplier-options">@foreach ($suppliers as $supplier)<option value="{{ $supplier->name }}">@endforeach</datalist>
-    <datalist id="country-options">@foreach ($countries as $countryOption)<option value="{{ $countryOption }}">@endforeach</datalist>
-    <datalist id="colour-options">@foreach ($colours as $colourOption)<option value="{{ $colourOption }}">@endforeach</datalist>
+
+    @if ($supplierBills !== [])
+        <div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="supplier-payment-title" wire:key="supplier-payment-{{ $supplierBatch }}">
+            <section class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
+                <header class="border-b border-slate-200 px-5 py-4">
+                    <h2 id="supplier-payment-title" class="text-lg font-semibold text-slate-900">Supplier payment for this stock</h2>
+                    <p class="mt-1 text-sm text-slate-500">Stock is saved. These amounts use the real buying price. Choose what you paid each supplier, or Skip to add nothing to the supplier.</p>
+                </header>
+                <div class="max-h-[65vh] space-y-3 overflow-y-auto px-5 py-4">
+                    @foreach ($supplierBills as $billKey => $bill)
+                        @php($choice = $supplierSettlement[$billKey] ?? [])
+                        @php($mode = $choice['mode'] ?? 'skip')
+                        @php($paidNow = $mode === 'paid' ? (float) $bill['total'] : ($mode === 'partial' && is_numeric($choice['amount'] ?? null) ? (float) $choice['amount'] : 0.0))
+                        <article wire:key="supplier-bill-{{ $billKey }}" class="rounded-xl border border-slate-200 p-4">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <div><p class="font-semibold text-slate-900">{{ $bill['name'] }}</p><p class="text-xs text-slate-500">{{ $bill['unit_name'] }}</p></div>
+                                <p class="text-lg font-bold text-slate-900">{{ $currency }}{{ number_format((float) $bill['total'], 2) }}</p>
+                            </div>
+                            <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Payment status for {{ $bill['name'] }}">
+                                @foreach (['paid' => 'Full paid', 'partial' => 'Partial paid', 'due' => 'Unpaid (due)', 'skip' => 'Skip'] as $modeValue => $modeLabel)
+                                    <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-semibold {{ ($choice['mode'] ?? '') === $modeValue ? ($modeValue === 'skip' ? 'border-slate-500 bg-slate-100 text-slate-800' : 'border-indigo-600 bg-indigo-50 text-indigo-800') : 'border-slate-200 text-slate-600 hover:bg-slate-50' }}">
+                                        <input type="radio" wire:model.live="supplierSettlement.{{ $billKey }}.mode" value="{{ $modeValue }}" class="sr-only">{{ $modeLabel }}
+                                    </label>
+                                @endforeach
+                            </div>
+                            @if (in_array($choice['mode'] ?? '', ['paid', 'partial'], true))
+                                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                                    @if (($choice['mode'] ?? '') === 'partial')
+                                        <label class="text-xs font-semibold text-slate-600">Paid now ({{ $currency }})
+                                            <input type="text" inputmode="decimal" wire:model.live.debounce.400ms="supplierSettlement.{{ $billKey }}.amount" class="mt-1 w-full rounded-lg border-slate-300 text-right text-sm">
+                                            @error("supplierSettlement.{$billKey}.amount")<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
+                                        </label>
+                                    @endif
+                                    <label class="text-xs font-semibold text-slate-600">Paid by
+                                        <select wire:model="supplierSettlement.{{ $billKey }}.method" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                            @foreach ($paymentMethods as $paymentMethod)<option value="{{ $paymentMethod->value }}">{{ $paymentMethod->label() }}</option>@endforeach
+                                        </select>
+                                        @error("supplierSettlement.{$billKey}.method")<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
+                                    </label>
+                                </div>
+                            @endif
+                            <p class="mt-3 text-xs text-slate-600">
+                                @if ($mode === 'skip') Nothing will be added to this supplier.
+                                @else Paid {{ $currency }}{{ number_format($paidNow, 2) }} · Supplier due {{ $currency }}{{ number_format(max(0, (float) $bill['total'] - $paidNow), 2) }} @endif
+                            </p>
+                        </article>
+                    @endforeach
+                    @error('supplierSettlement')<p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ $message }}</p>@enderror
+                </div>
+                <footer class="flex flex-col-reverse gap-2 border-t border-slate-200 px-5 py-4 sm:flex-row sm:justify-end">
+                    <button type="button" wire:click="skipSupplierPayment" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Skip all</button>
+                    <button type="button" wire:click="confirmSupplierPayment" wire:loading.attr="disabled" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save supplier payment</button>
+                </footer>
+            </section>
+        </div>
+    @endif
+    <datalist id="brand-options">@foreach ($brands as $brand)<option value="{{ $brand->name }}"></option>@endforeach</datalist>
+    <datalist id="supplier-options">@foreach ($suppliers as $supplier)<option value="{{ $supplier->name }}"></option>@endforeach</datalist>
+    <datalist id="country-options">@foreach ($countries as $countryOption)<option value="{{ $countryOption }}"></option>@endforeach</datalist>
+    <datalist id="colour-options">@foreach ($colours as $colourOption)<option value="{{ $colourOption }}"></option>@endforeach</datalist>
     <datalist id="accessory-options">@foreach ($accessoryVariants as $variant)<option value="{{ $variant->sku }}">{{ $variant->product->name }}</option>@endforeach</datalist>
 </div>

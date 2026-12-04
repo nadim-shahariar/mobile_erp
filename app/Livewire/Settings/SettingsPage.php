@@ -7,6 +7,7 @@ namespace App\Livewire\Settings;
 use App\Models\BusinessUnit;
 use App\Models\Setting;
 use App\Support\AuditLogger;
+use App\Support\InvoiceLayouts;
 use App\Support\UnitContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,8 @@ class SettingsPage extends Component
 
     public string $invoiceAccent = '#008895';
 
+    public string $invoiceLayout = 'classic';
+
     public string $termsHeading = '';
 
     public string $invoiceTerms = '';
@@ -48,7 +51,7 @@ class SettingsPage extends Component
     public string $invoiceFooter = '';
 
     private const INVOICE_FIELDS = [
-        'invoiceTitle' => 'invoice.title', 'invoiceTagline' => 'invoice.tagline',
+        'invoiceLayout' => 'invoice.layout', 'invoiceTitle' => 'invoice.title', 'invoiceTagline' => 'invoice.tagline',
         'brandSubtitle' => 'invoice.brand_subtitle', 'invoiceAccent' => 'invoice.accent_color',
         'termsHeading' => 'invoice.terms_heading', 'invoiceTerms' => 'invoice.terms',
         'customerSignature' => 'invoice.customer_signature', 'authorizedSignature' => 'invoice.authorized_signature',
@@ -93,6 +96,7 @@ class SettingsPage extends Component
         foreach (self::INVOICE_FIELDS as $field => $key) {
             $this->{$field} = (string) Setting::get($key, config('erp.'.$key));
         }
+        $this->invoiceLayout = InvoiceLayouts::resolve($this->invoiceLayout);
         $this->companyName = (string) Setting::get('company.name', config('erp.company.name'));
         $this->companyAddress = (string) Setting::get('company.address', config('erp.company.address'));
         $this->companyPhone = (string) Setting::get('company.phone', config('erp.company.phone'));
@@ -127,6 +131,7 @@ class SettingsPage extends Component
             'unitDetails.*.phone' => ['nullable', 'string', 'max:120'],
             'logoUpload' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'removeLogo' => ['boolean'],
+            'invoiceLayout' => ['required', Rule::in(array_keys(InvoiceLayouts::OPTIONS))],
             'invoiceTitle' => ['required', 'string', 'max:60'],
             'invoiceTagline' => ['nullable', 'string', 'max:180'],
             'brandSubtitle' => ['nullable', 'string', 'max:80'],
@@ -207,6 +212,7 @@ class SettingsPage extends Component
         return view('livewire.settings.page', [
             'businessUnits' => BusinessUnit::whereIn('id', auth()->user()->accessibleUnitIds())->ordered()->get(),
             'logoAvailable' => filled(config('erp.company.logo_path')),
+            'invoiceLayouts' => InvoiceLayouts::OPTIONS,
             'timezones' => ['Asia/Dhaka', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'UTC'],
         ]);
     }

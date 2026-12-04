@@ -28,6 +28,7 @@ return [
     | bcmath only. Never use floats for money.
     */
     'invoice' => [
+        'layout' => 'classic',
         'title' => 'CASH MEMO',
         'tagline' => '',
         'brand_subtitle' => '',

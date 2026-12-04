@@ -46,6 +46,7 @@ class SerializedUnit extends Model
             'cycle_count' => 'integer',
             'version' => 'integer',
             'expected_selling_price' => 'decimal:2',
+            'display_buy_price' => 'decimal:2',
         ];
     }
 

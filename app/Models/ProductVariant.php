@@ -34,6 +34,7 @@ class ProductVariant extends Model
             'attributes' => 'array',
             'default_purchase_price' => 'decimal:2',
             'default_selling_price' => 'decimal:2',
+            'display_buy_price' => 'decimal:2',
             'reorder_point' => 'integer',
             'is_active' => 'boolean',
         ];

@@ -1,9 +1,9 @@
 <div class="mx-auto min-w-0 max-w-[1700px] space-y-4">
 @unless($embedded ?? false)<x-erp.page-header :title="($accessoryOnly ?? false) ? 'Receive accessories stock' : 'New purchase'" subtitle="Choose Mobile or Product, add rows, then enter your payment."><x-slot:actions>@unless($embedded ?? false)<a href="{{ route('purchases.index') }}" class="rounded-lg border px-3 py-2 text-sm">Back</a>@endunless</x-slot:actions></x-erp.page-header>@endunless
-<datalist id="purchase-brands">@foreach($brandNames as $name)<option value="{{ $name }}">@endforeach</datalist>
+<datalist id="purchase-brands">@foreach($brandNames as $name)<option value="{{ $name }}"></option>@endforeach</datalist>
 <datalist id="purchase-suppliers">@foreach($suppliers as $supplier)<option value="{{ $supplier->name }}">{{ $supplier->phone }}</option>@endforeach</datalist>
 @foreach(['PHONE'=>$phoneVariants,'ACCESSORY'=>$accessoryVariants] as $kind=>$options)<datalist id="purchase-models-{{ $kind }}">@foreach($options as $variant)<option value="{{ $variant->displayName() }}">{{ $variant->sku }}</option><option value="{{ $variant->product->name }}">{{ $variant->product->model }}</option>@endforeach</datalist>@endforeach
-@foreach(['PHONE','ACCESSORY'] as $categoryType)<datalist id="purchase-category-{{ $categoryType }}">@foreach(\App\Domain\Catalog\ProductCategories::options($categoryType) as $option)<option value="{{ $option }}">@endforeach</datalist>@endforeach
+@foreach(['PHONE','ACCESSORY'] as $categoryType)<datalist id="purchase-category-{{ $categoryType }}">@foreach(\App\Domain\Catalog\ProductCategories::options($categoryType) as $option)<option value="{{ $option }}"></option>@endforeach</datalist>@endforeach
 <form wire:submit="save" class="space-y-4">
 @if($errors->any())<div role="alert" class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <section class="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-3">

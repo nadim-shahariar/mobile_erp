@@ -38,9 +38,9 @@
                         <input id="expense-recipient-name" type="text" wire:model.live.debounce.300ms="recipientName" list="expense-recipient-options-{{ $recipientType }}" maxlength="180" placeholder="Type to select or add a new name" autocomplete="off" class="mt-1 w-full rounded-lg border-slate-300">
                         <datalist id="expense-recipient-options-{{ $recipientType }}">
                             @if ($recipientType === 'STAFF')
-                                @foreach ($staff->pluck('name')->merge($staffMembers->pluck('name'))->unique()->sort() as $name)<option value="{{ $name }}">@endforeach
+                                @foreach ($staff->pluck('name')->merge($staffMembers->pluck('name'))->unique()->sort() as $name)<option value="{{ $name }}"></option>@endforeach
                             @else
-                                @foreach ($suppliers as $supplier)<option value="{{ $supplier->name }}">@endforeach
+                                @foreach ($suppliers as $supplier)<option value="{{ $supplier->name }}"></option>@endforeach
                             @endif
                         </datalist>
                         <p class="mt-1 text-xs text-slate-500">Choose a suggestion, or enter a new name. New {{ $recipientType === 'STAFF' ? 'staff members' : 'suppliers' }} are saved when you save the expense.</p>

@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
 use App\Support\BusinessClock;
+use App\Support\InvoiceLayouts;
 use App\Support\UnitContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
@@ -47,7 +48,13 @@ class InvoiceController extends Controller
         $sale->setRelation('exchange', null);
         $sale->setRelation('externalDelivery', null);
 
-        return view('invoices.show', ['sale' => $sale, 'company' => config('erp.company'), 'currency' => config('erp.currency.symbol'), 'isPreview' => true]);
+        return view('invoices.show', [
+            'sale' => $sale,
+            'company' => config('erp.company'),
+            'currency' => config('erp.currency.symbol'),
+            'isPreview' => true,
+            'layout' => array_key_exists((string) request()->query('layout'), InvoiceLayouts::OPTIONS) ? (string) request()->query('layout') : InvoiceLayouts::current(),
+        ]);
     }
 
     public function destroy(Sale $sale, SaleVoidService $voids)

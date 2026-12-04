@@ -1,6 +1,7 @@
 @php
     $design = config('erp.invoice');
     $isPreview = $isPreview ?? false;
+    $layout = \App\Support\InvoiceLayouts::resolve($layout ?? ($design['layout'] ?? null));
     $accent = preg_match('/^#[0-9a-fA-F]{6}$/', $design['accent_color'] ?? '') ? $design['accent_color'] : '#008895';
     $terms = array_filter(preg_split('/\r\n|\n|\r/', str_replace('{shop_name}', $company['name'], $design['terms'] ?? '')));
     $symbol = $currency;
@@ -65,9 +66,95 @@
         .supplement th,.supplement td { padding: 5px; text-align: left; }
         @media (max-width: 620px) { .memo { min-height: 0; padding: 22px 18px; margin: 0; } .brand-name { font-size: 25px; } h1 { font-size: 22px; } .tagline { font-size: 8px; } .brand img { max-width: 150px; } .balance-area { grid-template-columns: 1fr; gap: 10px; } .signatures { gap: 30px; margin-left: 0; margin-right: 0; } .items td,.items th { padding: 9px 7px; } .price,.item-description { font-size: 12px; } .toolbar { flex-wrap: wrap; } }
         @media print { @page { size: A4; margin: 12mm; } body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; font-size: 11px; } .no-print { display: none !important; } .memo { max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; } .memo-header,.customer,.balance-area,.signatures,.terms-body,.contact-footer { break-inside: avoid; } .items thead { display: table-header-group; } .items tr { break-inside: avoid; } .supplement { break-inside: avoid; } .terms li { font-size: 8px; margin: 4px 0; } .terms-body { padding: 12px 16px 10px; } .memo-header { padding-bottom: 20px; } .customer { margin-top: 18px; padding: 12px 17px; } .items { margin-top: 18px; } .signatures { margin-top: 45px; } }
+
+        /* ---- Layout: Modern ---- */
+        .layout-modern .memo { border-radius: 14px; }
+        .layout-modern .memo-header { margin: -36px -38px 0; padding: 30px 38px 26px; border: 0; border-radius: 14px 14px 0 0; background: var(--accent); color: white; }
+        .layout-modern .brand-name,.layout-modern .memo-number,.layout-modern .tagline { color: white; }
+        .layout-modern .tagline { opacity: .85; }
+        .layout-modern .brand img { background: white; padding: 6px 10px; border-radius: 10px; }
+        .layout-modern .customer { border: 0; border-left: 4px solid var(--accent); border-radius: 10px; }
+        .layout-modern .items { border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+        .layout-modern .items th { background: var(--accent); border: 0; }
+        .layout-modern .items td { border: 0; border-top: 1px solid var(--line); }
+        .layout-modern .items tbody tr:nth-child(even) td { background: #f8fafc; }
+        .layout-modern .totals .grand { margin: 6px 0; padding: 10px 14px; border: 0; border-radius: 99px; background: var(--accent); color: white; }
+        .layout-modern .imei-digit { border-radius: 6px; background: color-mix(in srgb, var(--accent) 8%, white); }
+        .layout-modern .terms { border-radius: 12px; }
+        .layout-modern .contact-footer { background: var(--accent); }
+
+        /* ---- Layout: Minimal (ink saver) ---- */
+        .layout-minimal { --accent: #111827; }
+        .layout-minimal .memo { box-shadow: 0 1px 3px #0f172a14; }
+        .layout-minimal h1,.layout-minimal .brand-name { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; letter-spacing: .02em; }
+        .layout-minimal .memo-header { border-bottom-width: 1px; }
+        .layout-minimal .customer { padding: 10px 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+        .layout-minimal .items th { background: none; color: var(--ink); border: 0; border-bottom: 1.5px solid var(--ink); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+        .layout-minimal .items td { border: 0; border-bottom: 1px solid var(--line); }
+        .layout-minimal .imei-digit { border-color: #cbd5e1; color: var(--ink); }
+        .layout-minimal .totals .grand { border-bottom: 1.5px solid var(--ink); }
+        .layout-minimal .terms { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+        .layout-minimal .terms-body { padding: 12px 0; }
+        .layout-minimal .terms h2 { border-bottom-width: 1px; }
+        .layout-minimal .contact-footer { background: none; color: var(--muted); border-top: 1px solid var(--line); }
+
+        /* ---- Layout: Bold ---- */
+        .layout-bold .memo-header { margin: -36px -38px 0; padding: 34px 38px 30px; border-bottom: 6px solid var(--accent); background: var(--ink); color: white; }
+        .layout-bold .brand-name { color: white; font-size: 38px; }
+        .layout-bold .brand img { background: white; padding: 6px 10px; border-radius: 6px; }
+        .layout-bold .tagline { color: #cbd5e1; }
+        .layout-bold h1 { font-size: 34px; text-transform: uppercase; letter-spacing: .04em; }
+        .layout-bold .memo-number { color: color-mix(in srgb, var(--accent) 55%, white); }
+        .layout-bold .customer { border: 2px solid var(--ink); border-radius: 0; background: white; }
+        .layout-bold .items th { background: var(--accent); border-color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
+        .layout-bold .items td { border-color: #94a3b8; }
+        .layout-bold .totals { padding: 6px 16px; background: var(--ink); color: white; }
+        .layout-bold .totals p { border-bottom-color: #475569; }
+        .layout-bold .totals .grand { font-size: 18px; }
+        .layout-bold .terms { border-radius: 0; border: 2px solid var(--ink); }
+
+        /* ---- Layout: POS receipt (80 mm thermal) ---- */
+        .layout-receipt .toolbar { max-width: 420px; }
+        .layout-receipt .memo { max-width: 320px; min-height: 0; padding: 16px 14px 14px; font: 11px/1.4 'Courier New', ui-monospace, monospace; }
+        .layout-receipt .memo-header { flex-direction: column; align-items: center; gap: 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--ink); text-align: center; }
+        .layout-receipt .brand { max-width: 100%; }
+        .layout-receipt .brand img { max-height: 56px; max-width: 180px; }
+        .layout-receipt .brand-name { color: var(--ink); font-size: 20px; }
+        .layout-receipt .brand-subtitle { font-size: 10px; letter-spacing: .15em; }
+        .layout-receipt .memo-meta { text-align: center; }
+        .layout-receipt h1 { font-size: 15px; }
+        .layout-receipt .meta-line,.layout-receipt .customer p,.layout-receipt .item-description,.layout-receipt .price { font-size: 11px; }
+        .layout-receipt .memo-number { color: var(--ink); }
+        .layout-receipt .customer { margin-top: 8px; padding: 0 0 8px; background: none; border: 0; border-bottom: 1px dashed var(--ink); border-radius: 0; }
+        .layout-receipt .customer strong { width: 56px; flex-basis: 56px; }
+        .layout-receipt .items { margin-top: 8px; }
+        .layout-receipt .items th { background: none; color: var(--ink); border: 0; border-bottom: 1px dashed var(--ink); padding: 4px 2px; font-size: 11px; }
+        .layout-receipt .items td { border: 0; border-bottom: 1px dotted #94a3b8; padding: 5px 2px; }
+        .layout-receipt .items th:first-child { width: 12%; } .layout-receipt .items th:last-child { width: 32%; text-align: right; }
+        .layout-receipt .price { text-align: right; }
+        .layout-receipt .balance-area { grid-template-columns: 1fr; gap: 6px; margin-top: 8px; }
+        .layout-receipt .balance-area > div:first-child { order: 2; }
+        .layout-receipt .imei-digits { display: none; } .layout-receipt .identifier,.layout-receipt .imei-group .no-print { display: block !important; font-size: 11px; }
+        .layout-receipt .imei-group { margin-bottom: 4px; } .layout-receipt .imei-label { margin: 0; font-size: 10px; }
+        .layout-receipt .totals p { padding: 3px 0; }
+        .layout-receipt .totals .grand { border-top: 1px dashed var(--ink); border-bottom: 2px solid var(--ink); font-size: 13px; }
+        .layout-receipt .signatures { gap: 16px; margin: 26px 0 10px; }
+        .layout-receipt .signature { font-size: 9px; }
+        .layout-receipt .terms { margin-top: 8px; border: 0; border-top: 1px dashed var(--ink); border-radius: 0; background: none; }
+        .layout-receipt .terms-body { padding: 6px 0; }
+        .layout-receipt .terms h2 { color: var(--ink); border: 0; padding: 0; margin-bottom: 4px; font-size: 10px; }
+        .layout-receipt .terms li { font-size: 8px; margin: 2px 0; }
+        .layout-receipt .contact-footer { background: none; color: var(--ink); border-top: 1px dashed var(--ink); padding: 6px 0; font-size: 9px; }
+        .layout-receipt .supplement { padding: 6px 0; border: 0; border-top: 1px dashed var(--ink); border-radius: 0; font-size: 10px; }
+        @page receipt { size: 80mm auto; margin: 3mm; }
+        @media print {
+            .layout-modern .memo-header,.layout-bold .memo-header { margin: 0 0 0; padding: 22px 24px; border-radius: 0; }
+            .layout-receipt .memo { page: receipt; max-width: none; width: 100%; padding: 0; font-size: 10px; }
+            .layout-receipt .identifier { display: block !important; }
+        }
     </style>
 </head>
-<body>
+<body class="layout-{{ $layout }}">
 <div class="toolbar no-print">
     <a href="{{ $isPreview ? route('settings.index') : route('sales.index') }}">{{ $isPreview ? 'Back to Settings' : 'Invoices' }}</a>
     @if ($isPreview)<p class="preview-note">Sample preview only - no sale has been created.</p>@endif

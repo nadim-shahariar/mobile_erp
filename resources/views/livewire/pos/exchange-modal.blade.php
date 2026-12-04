@@ -45,11 +45,11 @@
             @error('incoming.inStock')<p class="text-xs text-rose-600">Confirm receipt into stock.</p>@enderror
             <p class="text-xs text-slate-500">The accepted buying value becomes this product’s new cost basis. No stock or payment is posted until you complete the exchange.</p>
             <div class="flex justify-end gap-2"><button type="button" wire:click="$set('exchangeModalOpen', false)" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Use in exchange</button></div>
-            <datalist id="exchange-brand-options">@foreach ($brands as $brand)<option value="{{ $brand->name }}">@endforeach</datalist>
-            <datalist id="exchange-model-options">@foreach ($exchangeModels as $model)<option value="{{ $model->name }}">@endforeach</datalist>
-            <datalist id="exchange-country-options">@foreach ($exchangeCountries as $country)<option value="{{ $country }}">@endforeach</datalist>
-            <datalist id="exchange-colour-options">@foreach ($exchangeColours as $colour)<option value="{{ $colour }}">@endforeach</datalist>
-            <datalist id="exchange-sku-options">@foreach ($exchangeAccessories as $variant)<option value="{{ $variant->sku }}">@endforeach</datalist>
+            <datalist id="exchange-brand-options">@foreach ($brands as $brand)<option value="{{ $brand->name }}"></option>@endforeach</datalist>
+            <datalist id="exchange-model-options">@foreach ($exchangeModels as $model)<option value="{{ $model->name }}"></option>@endforeach</datalist>
+            <datalist id="exchange-country-options">@foreach ($exchangeCountries as $country)<option value="{{ $country }}"></option>@endforeach</datalist>
+            <datalist id="exchange-colour-options">@foreach ($exchangeColours as $colour)<option value="{{ $colour }}"></option>@endforeach</datalist>
+            <datalist id="exchange-sku-options">@foreach ($exchangeAccessories as $variant)<option value="{{ $variant->sku }}"></option>@endforeach</datalist>
         </form>
     </div>
 @endif

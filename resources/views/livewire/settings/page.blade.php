@@ -53,6 +53,22 @@
         </x-erp.card>
 
         <x-erp.card x-show="tab==='invoice'" x-cloak title="Cash memo / invoice design" description="Customize this installation for any shop. Save changes, then open the preview.">
+            <fieldset class="mb-6">
+                <legend class="text-xs font-semibold text-slate-600">Memo layout</legend>
+                <p class="mt-0.5 text-xs text-slate-500">Pick a design for every printed cash memo. “Preview” opens a sample with that layout; click Save to use it.</p>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    @foreach ($invoiceLayouts as $layoutKey => $layoutInfo)
+                        <label wire:key="invoice-layout-{{ $layoutKey }}" class="erp-layout-option {{ $invoiceLayout === $layoutKey ? 'is-selected' : '' }}">
+                            <input type="radio" wire:model.live="invoiceLayout" value="{{ $layoutKey }}" class="sr-only">
+                            <span class="erp-layout-thumb erp-layout-thumb--{{ $layoutKey }}" style="--thumb-accent: {{ preg_match('/^#[0-9a-fA-F]{6}$/', $invoiceAccent) ? $invoiceAccent : '#008895' }}" aria-hidden="true"><i class="t-head"></i><i class="t-box"></i><i class="t-row"></i><i class="t-row"></i><i class="t-row"></i><i class="t-total"></i></span>
+                            <span class="mt-2 flex items-center justify-between gap-2"><span class="text-sm font-semibold text-slate-800">{{ $layoutInfo['label'] }}</span>@if ($invoiceLayout === $layoutKey)<span class="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">Selected</span>@endif</span>
+                            <span class="mt-1 block text-[11px] leading-snug text-slate-500">{{ $layoutInfo['description'] }}</span>
+                            <a href="{{ route('invoices.preview', ['layout' => $layoutKey]) }}" target="_blank" rel="noopener" class="mt-2 inline-block text-xs font-semibold text-indigo-700 underline">Preview</a>
+                        </label>
+                    @endforeach
+                </div>
+                @error('invoiceLayout')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+            </fieldset>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2"><label for="shop-logo" class="text-xs font-semibold text-slate-600">Shop logo (PNG, JPG or WebP, up to 2 MB)</label><input id="shop-logo" type="file" wire:model="logoUpload" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-sm">@error('logoUpload')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
                     @if ($logoAvailable)<img src="{{ route('branding.logo', ['v' => substr(hash('sha256', (string) config('erp.company.logo_path')), 0, 12)]) }}" alt="Current shop logo" class="mt-3 max-h-20 max-w-48 object-contain"><label class="mt-2 flex gap-2 text-xs"><input type="checkbox" wire:model="removeLogo">Remove current logo</label>@endif

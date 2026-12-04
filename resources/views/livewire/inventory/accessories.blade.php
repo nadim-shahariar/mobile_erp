@@ -1,4 +1,4 @@
-<div class="space-y-4 min-w-0"><datalist id="stock-accessory-categories">@foreach(\App\Domain\Catalog\ProductCategories::options('ACCESSORY') as $category)<option value="{{ $category }}">@endforeach</datalist>
+<div class="space-y-4 min-w-0"><datalist id="stock-accessory-categories">@foreach(\App\Domain\Catalog\ProductCategories::options('ACCESSORY') as $category)<option value="{{ $category }}"></option>@endforeach</datalist>
 @if(session('success'))<p role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-800">{{ session('success') }}</p>@endif
 @if($errors->has('delete'))<p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $errors->first('delete') }}</p>@endif
 @if(session('accessoryReceiptSuccess'))<p role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-800">{{ session('accessoryReceiptSuccess') }}</p>@endif
