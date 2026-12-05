@@ -106,4 +106,43 @@ class DueCenterTest extends TestCase
 
         $this->actingAs($cashier)->get(route('dues.index'))->assertOk()->assertSee('Due collection &amp; payment', false);
     }
+
+    public function test_collection_history_lists_every_collection_with_filters_and_totals(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $rahim = $this->dueSale($owner, 'Rahim Telecom', 711);
+        $karim = $this->dueSale($owner, 'Karim Mobile', 712);
+        $page = Livewire::actingAs($owner)->test(DueCenter::class);
+        $page->call('openCustomer', $rahim->customer_id)->set('amount', '1000')->call('savePayment');
+        $page->call('openCustomer', $rahim->customer_id)->set('amount', '2000')->set('method', 'BKASH')->set('reference', 'TRX-77')->call('savePayment');
+        $page->call('openCustomer', $karim->customer_id)->set('amount', '500')->call('savePayment');
+
+        $page->call('setTab', 'collections')
+            ->assertSee('Rahim Telecom')->assertSee('Karim Mobile')->assertSee('TRX-77')->assertSee($rahim->invoice_no)->assertSee('3,500.00')
+            ->set('search', 'Karim')->assertDontSee('TRX-77')->assertSee('500.00')
+            ->call('clearFilters')->set('from', now()->addDay()->toDateString())->assertSee('No collections match these filters.');
+
+        Livewire::actingAs($owner)->test(DueCenter::class)->call('showHistory', 'customer', 'Rahim Telecom')
+            ->assertSet('tab', 'collections')->assertSee('3,000.00')->assertDontSee('Karim Mobile');
+    }
+
+    public function test_supplier_history_shows_due_payments_and_money_paid_with_the_bill(): void
+    {
+        $owner = $this->staff('owner', [$this->unitOne->id]);
+        $bill = $this->supplierBill($owner, 'Alpha Wholesale', '1000', '200');
+        Livewire::actingAs($owner)->test(DueCenter::class)->call('openSupplier', $bill->supplier_id)
+            ->set('amount', '300')->set('method', 'NAGAD')->set('reference', 'NG-9')->call('savePayment')->assertHasNoErrors();
+
+        Livewire::actingAs($owner)->test(DueCenter::class)->call('setTab', 'payments')
+            ->assertSee('Due payment')->assertSee('Paid with bill')->assertSee('NG-9')->assertSee($bill->document_no)
+            ->assertSee('500.00') // 200 paid with the bill + 300 later, never double counted
+            ->set('methodFilter', 'NAGAD')->assertDontSee('Paid with bill')->assertSee('300.00');
+    }
+
+    public function test_cashier_cannot_open_supplier_history(): void
+    {
+        $cashier = $this->staff('cashier', [$this->unitOne->id]);
+        Livewire::actingAs($cashier)->test(DueCenter::class)->call('setTab', 'payments')->assertSet('tab', 'customers')
+            ->assertDontSee('Supplier payment history');
+    }
 }

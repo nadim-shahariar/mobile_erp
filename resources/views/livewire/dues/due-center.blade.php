@@ -21,13 +21,71 @@
     </div>
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex gap-1 rounded-xl border border-slate-200 bg-white p-1" role="tablist">
+        <div class="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1" role="tablist">
             @if ($canCollect)<button type="button" role="tab" aria-selected="{{ $tab === 'customers' ? 'true' : 'false' }}" wire:click="setTab('customers')" class="rounded-lg px-4 py-2 text-sm font-semibold {{ $tab === 'customers' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50' }}">Customer due · collect</button>@endif
             @if ($canPay)<button type="button" role="tab" aria-selected="{{ $tab === 'suppliers' ? 'true' : 'false' }}" wire:click="setTab('suppliers')" class="rounded-lg px-4 py-2 text-sm font-semibold {{ $tab === 'suppliers' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50' }}">Supplier due · pay</button>@endif
+            @if ($canCollect)<button type="button" role="tab" aria-selected="{{ $tab === 'collections' ? 'true' : 'false' }}" wire:click="setTab('collections')" class="rounded-lg px-4 py-2 text-sm font-semibold {{ $tab === 'collections' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50' }}">Collection history</button>@endif
+            @if ($canPay)<button type="button" role="tab" aria-selected="{{ $tab === 'payments' ? 'true' : 'false' }}" wire:click="setTab('payments')" class="rounded-lg px-4 py-2 text-sm font-semibold {{ $tab === 'payments' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50' }}">Supplier payment history</button>@endif
         </div>
-        <label class="w-full sm:w-72"><span class="sr-only">Search</span><input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ $tab === 'customers' ? 'Search customer name or phone' : 'Search supplier name or phone' }}" class="w-full rounded-lg border-slate-300 text-sm"></label>
+        <label class="w-full sm:w-72"><span class="sr-only">Search</span><input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ match ($tab) { 'customers' => 'Search customer name or phone', 'suppliers' => 'Search supplier name or phone', 'collections' => 'Customer, phone, receipt or TrxID', default => 'Supplier, phone, bill no or reference' } }}" class="w-full rounded-lg border-slate-300 text-sm"></label>
     </div>
 
+    @if ($history)
+        <div class="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <label class="text-xs font-semibold text-slate-600">From<input type="date" wire:model.live="from" class="mt-1 block rounded-lg border-slate-300 text-sm"></label>
+            <label class="text-xs font-semibold text-slate-600">To<input type="date" wire:model.live="to" class="mt-1 block rounded-lg border-slate-300 text-sm"></label>
+            <label class="text-xs font-semibold text-slate-600">Method
+                <select wire:model.live="methodFilter" class="mt-1 block rounded-lg border-slate-300 text-sm"><option value="">All methods</option>@foreach ($paymentMethods as $paymentMethod)<option value="{{ $paymentMethod->value }}">{{ $paymentMethod->label() }}</option>@endforeach</select>
+            </label>
+            <button type="button" wire:click="clearFilters" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Clear</button>
+            <div class="ml-auto text-right">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ $history['count'] }} {{ $tab === 'collections' ? 'collections' : 'payments' }}</p>
+                <p class="text-xl font-bold tabular-nums {{ $tab === 'collections' ? 'text-emerald-700' : 'text-indigo-700' }}">{{ $currency }}{{ number_format((float) $history['total']->amount, 2) }}</p>
+            </div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <table class="w-full text-left text-sm">
+                @if ($tab === 'collections')
+                    <thead class="bg-slate-50 text-xs font-semibold text-slate-600"><tr><th class="px-4 py-3">Date</th><th class="px-4 py-3">Receipt</th><th class="px-4 py-3">Customer</th><th class="px-4 py-3">Invoices paid</th><th class="px-4 py-3">Received in</th><th class="px-4 py-3">Reference / note</th><th class="px-4 py-3">By</th><th class="px-4 py-3 text-right">Amount</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($history['rows'] as $payment)
+                            <tr wire:key="col-{{ $payment->id }}">
+                                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $payment->received_at?->timezone(config('erp.timezone'))->format('d M Y, h:i A') }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 font-mono text-xs">{{ $payment->receipt_no }}</td>
+                                <td class="px-4 py-3"><p class="font-medium text-slate-900">{{ $payment->customer?->displayName() ?? '—' }}</p><p class="text-xs text-slate-500">{{ $payment->customer?->phone }}</p></td>
+                                <td class="px-4 py-3 text-xs">@foreach ($payment->allocations as $allocation)@if ($allocation->sale)<a href="{{ route('invoices.show', $allocation->sale) }}" class="text-indigo-700 underline">{{ $allocation->sale->invoice_no }}</a> <span class="text-slate-500">({{ number_format((float) $allocation->amount, 2) }})</span>@if (! $loop->last), @endif @endif @endforeach</td>
+                                <td class="px-4 py-3 text-xs">{{ $payment->account?->name ?? '—' }}</td>
+                                <td class="px-4 py-3 text-xs text-slate-600">{{ collect([$payment->reference, $payment->notes])->filter()->implode(' · ') ?: '—' }}</td>
+                                <td class="px-4 py-3 text-xs text-slate-600">{{ $payment->receiver?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">{{ $currency }}{{ number_format((float) $payment->amount, 2) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="8" class="px-4 py-10 text-center text-sm text-slate-500">No collections match these filters.</td></tr>
+                        @endforelse
+                    </tbody>
+                @else
+                    <thead class="bg-slate-50 text-xs font-semibold text-slate-600"><tr><th class="px-4 py-3">Date</th><th class="px-4 py-3">Type</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Bills paid</th><th class="px-4 py-3">Paid by</th><th class="px-4 py-3">Reference</th><th class="px-4 py-3">By</th><th class="px-4 py-3 text-right">Amount</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($history['rows'] as $row)
+                            <tr wire:key="pay-{{ $row['key'] }}">
+                                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $row['at']?->timezone(config('erp.timezone'))->format('d M Y, h:i A') }}</td>
+                                <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $row['kind'] === 'Due payment' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-700' }}">{{ $row['kind'] }}</span></td>
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ $row['party'] }}</td>
+                                <td class="px-4 py-3 text-xs text-slate-600">{{ $row['bills'] ?: '—' }}</td>
+                                <td class="px-4 py-3 text-xs">{{ $row['method'] }}</td>
+                                <td class="px-4 py-3 text-xs text-slate-600">{{ $row['reference'] ?: '—' }}</td>
+                                <td class="px-4 py-3 text-xs text-slate-600">{{ $row['by'] ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-indigo-700">{{ $currency }}{{ number_format((float) $row['amount'], 2) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="8" class="px-4 py-10 text-center text-sm text-slate-500">No supplier payments match these filters.</td></tr>
+                        @endforelse
+                    </tbody>
+                @endif
+            </table>
+        </div>
+        <div class="mt-4">{{ $history['rows']->links() }}</div>
+    @else
     <div class="grid gap-5 xl:grid-cols-3">
         <div class="xl:col-span-2">
             <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -41,7 +99,7 @@
                                     <td class="px-4 py-3">{{ $row->invoices }}</td>
                                     <td class="px-4 py-3 text-xs text-slate-500">{{ $row->oldest ? \Illuminate\Support\Carbon::parse($row->oldest)->timezone(config('erp.timezone'))->format('d M Y') : '—' }}</td>
                                     <td class="px-4 py-3 text-right font-semibold tabular-nums text-amber-700">{{ $currency }}{{ number_format((float) $row->due, 2) }}</td>
-                                    <td class="px-4 py-3 text-right"><button type="button" wire:click="openCustomer({{ $row->customer_id }})" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Collect</button></td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right"><button type="button" wire:click="showHistory('customer', @js($row->customer?->name ?? ''))" class="mr-2 text-xs font-semibold text-slate-500 underline hover:text-slate-800">History</button><button type="button" wire:click="openCustomer({{ $row->customer_id }})" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Collect</button></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">No customer dues in this branch.</td></tr>
@@ -56,7 +114,7 @@
                                     <td class="px-4 py-3">{{ $row->bills }}</td>
                                     <td class="px-4 py-3 text-xs text-slate-500">{{ $row->oldest ? \Illuminate\Support\Carbon::parse($row->oldest)->format('d M Y') : '—' }}</td>
                                     <td class="px-4 py-3 text-right font-semibold tabular-nums text-amber-700">{{ $currency }}{{ number_format((float) $row->due, 2) }}</td>
-                                    <td class="px-4 py-3 text-right"><button type="button" wire:click="openSupplier({{ $row->supplier_id }})" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">Pay</button></td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right"><button type="button" wire:click="showHistory('supplier', @js($row->supplier?->name ?? ''))" class="mr-2 text-xs font-semibold text-slate-500 underline hover:text-slate-800">History</button><button type="button" wire:click="openSupplier({{ $row->supplier_id }})" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">Pay</button></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">Nothing is due to suppliers in this branch.</td></tr>
@@ -70,6 +128,7 @@
         <aside class="space-y-4">
             @if ($canCollect)
                 <x-erp.card title="Recent collections">
+                    <x-slot:actions><button type="button" wire:click="setTab('collections')" class="text-xs font-semibold text-indigo-700 underline">See all</button></x-slot:actions>
                     <ul class="divide-y divide-slate-100 text-sm">
                         @forelse ($recentCollections as $payment)
                             <li class="flex justify-between gap-2 py-2"><span class="min-w-0"><span class="block truncate font-medium text-slate-800">{{ $payment->customer?->displayName() ?? '—' }}</span><span class="text-xs text-slate-500">{{ $payment->receipt_no }} · {{ $payment->received_at?->timezone(config('erp.timezone'))->format('d M, h:i A') }}</span></span><span class="shrink-0 font-semibold tabular-nums text-emerald-700">{{ $currency }}{{ number_format((float) $payment->amount, 2) }}</span></li>
@@ -81,6 +140,7 @@
             @endif
             @if ($canPay)
                 <x-erp.card title="Recent supplier payments">
+                    <x-slot:actions><button type="button" wire:click="setTab('payments')" class="text-xs font-semibold text-indigo-700 underline">See all</button></x-slot:actions>
                     <ul class="divide-y divide-slate-100 text-sm">
                         @forelse ($recentPayments as $payment)
                             <li class="flex justify-between gap-2 py-2"><span class="min-w-0"><span class="block truncate font-medium text-slate-800">{{ $payment->supplier?->name ?? '—' }}</span><span class="text-xs text-slate-500">{{ \App\Enums\PaymentMethod::tryFrom((string) $payment->payment_method)?->label() }} · {{ $payment->created_at?->timezone(config('erp.timezone'))->format('d M, h:i A') }}</span></span><span class="shrink-0 font-semibold tabular-nums text-indigo-700">{{ $currency }}{{ number_format((float) $payment->amount, 2) }}</span></li>
@@ -92,6 +152,8 @@
             @endif
         </aside>
     </div>
+
+    @endif
 
     @if ($partyType && $dialogParty)
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="due-dialog-title" x-data x-on:keydown.escape.window="$wire.closeDialog()" wire:key="due-dialog-{{ $paymentKey }}">

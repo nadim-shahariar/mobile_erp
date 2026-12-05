@@ -21,6 +21,9 @@ use App\Support\BusinessClock;
 use App\Support\Money;
 use App\Support\UnitContext;
 use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -29,6 +32,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 /**
  * One screen for money owed: collect customer dues and pay supplier dues in
@@ -37,6 +41,19 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class DueCenter extends Component
 {
+    use WithPagination;
+
+    private const TABS = ['customers', 'suppliers', 'collections', 'payments'];
+
+    #[Url(as: 'from')]
+    public string $from = '';
+
+    #[Url(as: 'to')]
+    public string $to = '';
+
+    #[Url(as: 'method')]
+    public string $methodFilter = '';
+
     #[Url(as: 'tab')]
     public string $tab = 'customers';
 
@@ -66,7 +83,7 @@ class DueCenter extends Component
     public function mount(): void
     {
         abort_unless($this->canCollect() || $this->canPay(), 403);
-        if (! in_array($this->tab, ['customers', 'suppliers'], true) || ($this->tab === 'suppliers' && ! $this->canPay())) {
+        if (! $this->tabAllowed($this->tab)) {
             $this->tab = $this->canCollect() ? 'customers' : 'suppliers';
         }
     }
@@ -81,12 +98,132 @@ class DueCenter extends Component
         return auth()->user()->can('purchase.approve') && (bool) Setting::get('features.supplier_accounts', true);
     }
 
+    private function tabAllowed(string $tab): bool
+    {
+        return in_array($tab, self::TABS, true)
+            && (in_array($tab, ['customers', 'collections'], true) ? $this->canCollect() : $this->canPay());
+    }
+
     public function setTab(string $tab): void
     {
-        if ($tab === 'customers' && $this->canCollect() || $tab === 'suppliers' && $this->canPay()) {
+        if ($this->tabAllowed($tab)) {
             $this->tab = $tab;
             $this->search = '';
+            $this->methodFilter = '';
+            $this->resetPage();
         }
+    }
+
+    /** Open the history tab filtered to one customer or supplier. */
+    public function showHistory(string $type, string $name): void
+    {
+        $this->setTab($type === 'supplier' ? 'payments' : 'collections');
+        $this->search = $name;
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['search', 'from', 'to', 'methodFilter'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    public function clearFilters(): void
+    {
+        $this->search = '';
+        $this->from = '';
+        $this->to = '';
+        $this->methodFilter = '';
+        $this->resetPage();
+    }
+
+    /** @return array{0: ?Carbon, 1: ?Carbon} UTC bounds of the chosen business-day range */
+    private function range(): array
+    {
+        $zone = config('erp.timezone');
+        $parse = fn (string $value, bool $end) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)
+            ? ($end ? Carbon::parse($value, $zone)->endOfDay() : Carbon::parse($value, $zone)->startOfDay())->utc()
+            : null;
+
+        return [$parse($this->from, false), $parse($this->to, true)];
+    }
+
+    private function collectionHistory(int $unitId): array
+    {
+        [$from, $to] = $this->range();
+        $term = trim($this->search);
+        $method = PaymentMethod::tryFrom($this->methodFilter);
+        $query = CustomerPayment::query()->where('business_unit_id', $unitId)
+            ->when($from, fn ($q) => $q->where('received_at', '>=', $from))
+            ->when($to, fn ($q) => $q->where('received_at', '<=', $to))
+            ->when($method, fn ($q) => $q->whereHas('account', fn ($a) => $a->where('type', $method->accountType())))
+            ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('receipt_no', 'like', "%{$term}%")->orWhere('reference', 'like', "%{$term}%")
+                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$term}%")->orWhere('business_name', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%"))));
+
+        return [
+            'rows' => (clone $query)->with(['customer', 'account', 'receiver', 'allocations.sale'])->orderByDesc('received_at')->orderByDesc('id')->paginate(25, pageName: 'collectionsPage'),
+            'total' => Money::of((string) (clone $query)->sum('amount')),
+            'count' => (clone $query)->count(),
+        ];
+    }
+
+    private function supplierHistory(int $unitId): array
+    {
+        [$from, $to] = $this->range();
+        $term = trim($this->search);
+        $method = PaymentMethod::tryFrom($this->methodFilter);
+        $matchesSupplier = fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%");
+
+        $payments = SupplierPayment::query()->with(['supplier', 'creator'])->where('business_unit_id', $unitId)
+            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
+            ->when($to, fn ($q) => $q->where('created_at', '<=', $to))
+            ->when($method, fn ($q) => $q->where('payment_method', $method->value))
+            ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('reference', 'like', "%{$term}%")->orWhereHas('supplier', $matchesSupplier)))
+            ->get();
+        $billNumbers = Purchase::whereIn('id', $payments->flatMap(fn ($p) => array_keys($p->allocations ?? []))->unique())->pluck('document_no', 'id');
+        $rows = $payments->map(fn (SupplierPayment $p) => [
+            'key' => 'sp-'.$p->id, 'at' => $p->created_at, 'kind' => 'Due payment', 'party' => $p->supplier?->name ?? '—',
+            'amount' => (string) $p->amount, 'method' => PaymentMethod::tryFrom((string) $p->payment_method)?->label() ?? '—',
+            'reference' => $p->reference, 'by' => $p->creator?->name,
+            'bills' => collect($p->allocations ?? [])->map(fn ($amount, $id) => ($billNumbers[$id] ?? '#'.$id).' ('.$amount.')')->implode(', '),
+        ]);
+
+        // Money paid when the bill itself was recorded (purchase or stock-entry popup):
+        // paid_amount minus whatever later due payments allocated to that bill.
+        $allocated = [];
+        SupplierPayment::where('business_unit_id', $unitId)->pluck('allocations')->each(function ($allocations) use (&$allocated) {
+            foreach ((is_array($allocations) ? $allocations : (json_decode((string) $allocations, true) ?: [])) as $id => $amount) {
+                $allocated[$id] = Money::of($allocated[$id] ?? '0')->add((string) $amount)->amount;
+            }
+        });
+        $upfront = Purchase::query()->with(['supplier', 'creator'])->where('business_unit_id', $unitId)
+            ->where('status', PurchaseStatus::Received->value)->whereNotNull('supplier_id')->where('paid_amount', '>', 0)
+            ->when($from, fn ($q) => $q->where('received_at', '>=', $from))
+            ->when($to, fn ($q) => $q->where('received_at', '<=', $to))
+            ->when($method, fn ($q) => $q->where('payment_method', $method->value))
+            ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('document_no', 'like', "%{$term}%")->orWhereHas('supplier', $matchesSupplier)))
+            ->get()
+            ->map(function (Purchase $purchase) use ($allocated) {
+                $paidNow = Money::of((string) $purchase->paid_amount)->sub($allocated[$purchase->id] ?? '0');
+
+                return $paidNow->isPositive() ? [
+                    'key' => 'pu-'.$purchase->id, 'at' => $purchase->received_at ?? $purchase->created_at, 'kind' => 'Paid with bill',
+                    'party' => $purchase->supplier?->name ?? '—', 'amount' => $paidNow->amount,
+                    'method' => PaymentMethod::tryFrom(strtoupper((string) $purchase->payment_method))?->label() ?? '—',
+                    'reference' => $purchase->reference, 'by' => $purchase->creator?->name, 'bills' => $purchase->document_no,
+                ] : null;
+            })->filter();
+
+        /** @var Collection<int, array> $all */
+        $all = $rows->concat($upfront)->sortByDesc(fn ($row) => optional($row['at'])->timestamp ?? 0)->values();
+        $page = LengthAwarePaginator::resolveCurrentPage('paymentsPage');
+        $paginator = new LengthAwarePaginator($all->forPage($page, 25)->values(), $all->count(), 25, $page, ['pageName' => 'paymentsPage', 'path' => LengthAwarePaginator::resolveCurrentPath()]);
+
+        return [
+            'rows' => $paginator,
+            'total' => $all->reduce(fn (Money $sum, $row) => $sum->add($row['amount']), Money::zero()),
+            'count' => $all->count(),
+        ];
     }
 
     private function unit()
@@ -247,6 +384,11 @@ class DueCenter extends Component
             $supplierRows->each(fn ($row) => $row->setRelation('supplier', $suppliers->get($row->supplier_id)));
         }
 
+        $history = match ($this->tab) {
+            'collections' => $this->collectionHistory($unit->id),
+            'payments' => $this->supplierHistory($unit->id),
+            default => null,
+        };
         $today = BusinessClock::now()->startOfDay()->utc();
         $dialogParty = match ($this->partyType) {
             'customer' => Customer::find($this->partyId),
@@ -280,6 +422,7 @@ class DueCenter extends Component
                 ? Purchase::where('supplier_id', $this->partyId)->where('business_unit_id', $unit->id)->where('status', PurchaseStatus::Received->value)->where('due_amount', '>', 0)->orderBy('purchase_date')->orderBy('id')->get()
                 : collect(),
             'paymentMethods' => PaymentMethod::cases(),
+            'history' => $history,
         ]);
     }
 }
