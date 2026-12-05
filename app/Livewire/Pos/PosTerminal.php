@@ -276,6 +276,7 @@ class PosTerminal extends Component
             'accessories' => ['Accessories · stock & history', 'accessories.index', 'inventory.view'],
             'stock' => ['All stock', 'inventory.index', 'inventory.view'],
             'new-purchase' => ['Buy / receive stock', 'purchases.create', 'purchase.create'],
+            'dues' => ['Due collection & supplier payment', 'dues.index', 'payment.collect'],
             'customers' => ['Customers · collect due', 'customers.index', 'customer.view'],
             'suppliers' => ['Suppliers · pay due', 'suppliers.index', 'supplier.view'],
             'invoices' => ['Sales & invoices', 'sales.index', 'invoice.view'],

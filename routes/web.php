@@ -12,6 +12,7 @@ use App\Http\Controllers\UnitSwitchController;
 use App\Livewire\Catalog\ProductIndex;
 use App\Livewire\Customers\CustomerIndex;
 use App\Livewire\Dashboard;
+use App\Livewire\Dues\DueCenter;
 use App\Livewire\Imports\PhoneImport;
 use App\Livewire\Inventory\Accessories;
 use App\Livewire\Inventory\BulkEntry;
@@ -67,6 +68,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/invoices/{sale}/edit', EditInvoice::class)->middleware('can:update,sale')->name('invoices.edit');
     Route::delete('/invoices/{sale}', [InvoiceController::class, 'destroy'])->middleware('can:update,sale')->name('invoices.destroy');
     Route::get('/invoices/{sale}', [InvoiceController::class, 'show'])->middleware('can:view,sale')->name('invoices.show');
+    Route::get('/dues', DueCenter::class)->name('dues.index');
     Route::get('/customers', CustomerIndex::class)->middleware('can:viewAny,App\Models\Customer')->name('customers.index');
 
     Route::get('/reports', ReportIndex::class)->middleware('can:reports.sales')->name('reports.index');

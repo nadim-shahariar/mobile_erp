@@ -249,3 +249,12 @@ body { font-feature-settings: "cv11", "ss01"; }
 .erp-layout-thumb--receipt .t-box { height: 9px; background: none; border: 0; border-bottom: 1px dashed #94a3b8; }
 .erp-layout-thumb--receipt .t-row, .erp-layout-thumb--receipt .t-row:first-of-type { height: 6px; background: none; border: 0; border-bottom: 1px dashed #cbd5e1; }
 .erp-layout-thumb--receipt .t-total { width: 100%; height: 8px; border-bottom: 2px solid #111; }
+
+/* Sidebar navigation groups */
+.admin-shell .erp-side-nav { padding: 18px 14px 22px; scrollbar-width: thin; scrollbar-color: #3d4961 transparent; }
+.admin-shell .erp-nav-group { padding-top: 12px; border-top: 1px solid #ffffff0d; }
+.admin-shell .erp-nav-group-toggle { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #8b9bb6; transition: color .15s, background .15s; }
+.admin-shell .erp-nav-group-toggle:hover { color: #dbe3f0; background: #ffffff0a; }
+.admin-shell .erp-nav-group-toggle:focus-visible { outline: 2px solid #8b8cf7; outline-offset: 1px; }
+.admin-shell .erp-side-nav .erp-nav-link { min-height: 38px; margin-top: 2px; padding: 8px 12px; }
+.admin-shell .erp-side-footer { background: #0c1526; }

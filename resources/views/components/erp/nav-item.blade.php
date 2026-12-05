@@ -13,6 +13,21 @@
             @case('receipt')
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5-1.5-1.5L14 21l-2-1.5L10 21l-2-1.5L6.5 21V5.25A2.25 2.25 0 0 1 8.75 3h6.5A2.25 2.25 0 0 1 17.5 5.25V21Z" />
                 @break
+            @case('wallet')
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2m1-8h-5a2 2 0 0 0 0 4h5V8Z" />
+                @break
+            @case('pos')
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18v11H3V4Zm5 16h8m-4-5v5M7 8h4m-4 3h2" />
+                @break
+            @case('plus')
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
+                @break
+            @case('chart')
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 19V9m5 10V5m5 14v-7m5 7V8M3 21h18" />
+                @break
+            @case('sheet')
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4V4Zm0 5h16M4 14h16M10 4v16" />
+                @break
             @case('arrows')
                 <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
                 @break

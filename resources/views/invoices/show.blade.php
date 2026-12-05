@@ -72,7 +72,6 @@
         .layout-modern .memo-header { margin: -36px -38px 0; padding: 30px 38px 26px; border: 0; border-radius: 14px 14px 0 0; background: var(--accent); color: white; }
         .layout-modern .brand-name,.layout-modern .memo-number,.layout-modern .tagline { color: white; }
         .layout-modern .tagline { opacity: .85; }
-        .layout-modern .brand img { background: white; padding: 6px 10px; border-radius: 10px; }
         .layout-modern .customer { border: 0; border-left: 4px solid var(--accent); border-radius: 10px; }
         .layout-modern .items { border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
         .layout-modern .items th { background: var(--accent); border: 0; }
@@ -101,7 +100,6 @@
         /* ---- Layout: Bold ---- */
         .layout-bold .memo-header { margin: -36px -38px 0; padding: 34px 38px 30px; border-bottom: 6px solid var(--accent); background: var(--ink); color: white; }
         .layout-bold .brand-name { color: white; font-size: 38px; }
-        .layout-bold .brand img { background: white; padding: 6px 10px; border-radius: 6px; }
         .layout-bold .tagline { color: #cbd5e1; }
         .layout-bold h1 { font-size: 34px; text-transform: uppercase; letter-spacing: .04em; }
         .layout-bold .memo-number { color: color-mix(in srgb, var(--accent) 55%, white); }
